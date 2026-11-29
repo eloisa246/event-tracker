@@ -35,6 +35,7 @@ function LogSheet({ui,pre,mode0}){
   const [date,setDate]=useState(pre.date||T);
   const [what,setWhat]=useState(pre.what||'');
   const [kind,setKind]=useState(pre.kind||'intentional');
+  const [setting,setSetting]=useState(pre.setting||(pre.what&&INCIDENTAL.has(pre.what)?'shared':'own'));
   const [init,setInit]=useState(pre.init||'me');
   const [note,setNote]=useState('');
   const [same,setSame]=useState(true);
@@ -48,17 +49,17 @@ function LogSheet({ui,pre,mode0}){
   const setF=(k,v)=>setFeel(o=>({...o,[fid]:{...(o[fid]||{}),[k]:o[fid]&&o[fid][k]===v?undefined:v}}));
   const matches=q.trim()?s.people.filter(p=>!people.includes(p.id)&&p.name.toLowerCase().includes(q.trim().toLowerCase())).slice(0,6):[];
   const suggestions=s.people.filter(p=>!people.includes(p.id)).sort((a,b)=>(ui.ST[a.id].since??999)-(ui.ST[b.id].since??999)).slice(0,6);
-  const pickWhat=w=>{setWhat(w);if(INCIDENTAL.has(w)){setKind('incidental');setInit('na')}else if(kind==='incidental'){setKind('intentional');setInit('me')}};
+  const pickWhat=w=>{setWhat(w);setSetting(INCIDENTAL.has(w)?'shared':'own');if(INCIDENTAL.has(w)){setKind('incidental');setInit('na')}else if(kind==='incidental'){setKind('intentional');setInit('me')}};
   const save=()=>{if(!people.length||!what.trim())return;
     let fe=null;if(mode!=='quick'){fe={};people.forEach(id=>{const src=same?feel['_']:feel[id];if(src&&Object.values(src).some(v=>v!==undefined))fe[id]={...src}});if(!Object.keys(fe).length)fe=null}
-    const e={id:'i'+(s.nextId+Math.floor(Math.random()*1e6)),date,people,what:what.trim(),kind,init:kind==='incidental'&&init==='me'?'na':init,fmt:people.length>1?'group':'one',level:fe?mode:'quick',feel:fe,note:note.trim(),remember:mode==='reflect'&&rem.text.trim()?rem:null,followup:fu||null};
+    const e={id:'i'+(s.nextId+Math.floor(Math.random()*1e6)),date,people,what:what.trim(),kind,setting,init:kind==='incidental'&&init==='me'?'na':init,fmt:people.length>1?'group':'one',level:fe?mode:'quick',feel:fe,note:note.trim(),remember:mode==='reflect'&&rem.text.trim()?rem:null,followup:fu||null};
     ui.submitLog(e)};
   const Q=(k)=>{const lab=html`<div class="lab">${QS[k]}</div>`;
     if(k==='energy')return html`<div class="q" key=${k}>${lab}<${Seg} opts=${[[-1,'Drained'],[0,'Neutral'],[1,'Energised']]} v=${cur.energy} on=${v=>setF('energy',v)}/></div>`;
     if(k==='ease')return html`<div class="q" key=${k}>${lab}<div class="dots5" role="group">${[1,2,3,4,5].map(n=>html`<button key=${n} aria-label=${`Ease ${n} of 5`} aria-pressed=${cur.ease!=null&&n<=cur.ease} onClick=${()=>setF('ease',n)} style=${{width:20+n*3,height:20+n*3}}></button>`)}<span class="mono-s muted">${cur.ease?['Guarded','Careful','Fine','Easy','Fully myself'][cur.ease-1]:''}</span></div></div>`;
-    if(k==='mutual')return html`<div class="q" key=${k}>${lab}<${Seg} opts=${[[0,'Mostly me'],[.5,'Somewhat'],[1,'Both ways']]} v=${cur.mutual} on=${v=>setF('mutual',v)}/></div>`;
+    if(k==='mutual')return html`<div class="q" key=${k}>${lab}<${Seg} opts=${[[0,'Mostly me'],[.5,'Somewhat'],[1,'Both ways'],['na','Hard to say']]} v=${cur.mutual} on=${v=>setF('mutual',v)}/></div>`;
     if(k==='more')return html`<div class="q" key=${k}>${lab}<${Seg} opts=${[[-1,'A little less'],[0,'About right'],[1,'More, please']]} v=${cur.more} on=${v=>setF('more',v)}/></div>`;
-    return html`<div class="q" key=${k}>${lab}<${Seg} opts=${[[true,'Yes'],[false,'Not really']]} v=${cur[k]} on=${v=>setF(k,v)}/></div>`};
+    return html`<div class="q" key=${k}>${lab}<${Seg} opts=${[[true,'Yes'],[false,'Not really'],['na','Didn’t come up']]} v=${cur[k]} on=${v=>setF(k,v)}/></div>`};
   return html`<${Sheet} title=${mode==='quick'?'Quick log':mode==='checkin'?'Check-in':'Reflection'} kicker=${mode==='quick'?'About 10 seconds':mode==='checkin'?'About 30 seconds':'Two or three minutes'} onClose=${()=>ui.setSheet(null)}>
     <div class="modes" role="group" aria-label="Depth">${[['quick','Quick log','10 sec'],['checkin','Check-in','30 sec'],['reflect','Reflection','2–3 min']].map(([k,l,t])=>html`<button key=${k} aria-pressed=${mode===k} onClick=${()=>setMode(k)}><b>${l}</b><span class="mono-s">${t}</span></button>`)}</div>
     <div class="q"><div class="lab">Who</div>
@@ -69,6 +70,7 @@ function LogSheet({ui,pre,mode0}){
     <div class="q"><div class="lab">What</div><div class="row">${WHATS.map(w=>html`<button key=${w} class="chip sm" aria-pressed=${what===w} onClick=${()=>pickWhat(w)}>${w}</button>`)}</div>
       <input id="logwhat" type="text" placeholder="Or describe it" value=${WHATS.includes(what)?'':what} onChange=${e=>setWhat(e.target.value)}/></div>
     <div class="row" style=${{gap:16}}><div class="q"><div class="lab">Planned, or in passing?</div><${Seg} opts=${[['intentional','Planned'],['incidental','In passing']]} v=${kind} on=${v=>{setKind(v);setInit(v==='incidental'?'na':'me')}}/></div>
+      <div class="q"><div class="lab">Where?</div><${Seg} opts=${[['shared','Our usual shared place'],['own','Somewhere of our own']]} v=${setting} on=${setSetting}/></div>
       ${kind==='intentional'&&html`<div class="q"><div class="lab">Whose idea?</div><${Seg} opts=${[['me','Mine'],['them',people.length===1?first(byId[people[0]]):'Theirs'],['mutual','Both']]} v=${init} on=${setInit}/></div>`}</div>
     ${mode!=='quick'&&people.length>0&&html`<div style=${{display:'flex',flexDirection:'column',gap:16,borderTop:'2px solid var(--ink)',paddingTop:14}}>
       <div class="row" style=${{justifyContent:'space-between'}}><span class="mono-s muted">${mode==='checkin'?`Asking ${qs.length} of 8 · skipping what Milieu already has a sense of`:'All eight questions'}</span>
@@ -142,9 +144,10 @@ function DateSheet({ui}){const {s}=ui;
   return html`<${Sheet} title=${fmt(s.today,{weekday:'long',day:'numeric',month:'long'})} kicker="Prototype control · simulated date" onClose=${()=>ui.setSheet(null)}>
     <p class="small">Move time forward to see plans pass, birthdays arrive, momentum fade and new suggestions appear.</p>
     <div class="row"><button class="btn" onClick=${()=>ui.upd(n=>{n.today=addDays(n.today,1)})}>+1 day</button><button class="btn" onClick=${()=>ui.upd(n=>{n.today=addDays(n.today,7)})}>+1 week</button><button class="btn" onClick=${()=>ui.upd(n=>{n.today=addDays(n.today,30)})}>+1 month</button>
-      ${s.today!==T0&&html`<button class="btn quiet" onClick=${()=>ui.upd(n=>{n.today=T0})}>Back to ${fmt(T0)}</button>`}</div>
-    <div style=${{borderTop:'1px solid var(--rule)',paddingTop:14}}><p class="small muted">Everything here is fictional and stays in this browser.</p>
-      <button class="link small" style=${{marginTop:6}} onClick=${()=>{try{localStorage.removeItem(LS)}catch(e){}ui.upd(n=>{Object.assign(n,seed())});ui.setSheet(null);ui.setToast('Sample data restored.')}}>Reset all sample data</button></div>
+      ${s.today!==(s.started||T0)&&html`<button class="btn quiet" onClick=${()=>ui.upd(n=>{n.today=n.started||T0})}>Back to ${fmt(s.started||T0)}</button>`}</div>
+    <div style=${{borderTop:'1px solid var(--rule)',paddingTop:14}}><p class="small muted">${s.sample?'These are fictional sample people.':'Your Atlas is saved only in this browser.'}</p>
+      <div class="row" style=${{marginTop:6}}><button class="link small" onClick=${()=>{ui.upd(n=>{Object.keys(n).forEach(k=>delete n[k]);Object.assign(n,{v:3,onboarded:false})});ui.setSheet(null)}}>Start over with my own people</button>
+      <button class="link small" onClick=${()=>{ui.upd(n=>{Object.assign(n,seed(),{v:3,onboarded:true,sample:true})});ui.setSheet(null);ui.setToast('Sample people loaded.')}}>Load sample people</button></div></div>
   <//>`}
 function NotRight({ui,r}){const p=ui.byId[r.pid];const f=p?first(p):'them';
   const opts=[['space',`We’re taking space`],['elsewhere','We’re in touch in ways Milieu doesn’t see'],['priority','Not a priority right now'],['wrong','This reading of the relationship is off']];

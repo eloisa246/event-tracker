@@ -34,4 +34,4 @@ const INCIDENTAL=new Set(['Class or seminar','At work','Group event','Studio ses
 const GATHER={film:'film night',ceramics:'evening at the studio',cooking:'supper club',jazz:'night at the Green Mill',architecture:'architecture walk',novels:'reading group',gardening:'seed swap',running:'lakefront run',cycling:'group ride',organizing:'skill share',printmaking:'print afternoon'};
 
 
-export {STAGES,SEASONS,TRAJ,TRAJ_L,TYPES,DIMS,DIMK,DIML,CAPS,COLORS,DEEP,cv,USER,WHATS,INCIDENTAL,GATHER};
+export {STAGES,SEASONS,TRAJ,TRAJ_L,TRAJ_D,onC,TYPES,DIMS,DIMK,DIML,CAPS,COLORS,DEEP,cv,USER,WHATS,INCIDENTAL,GATHER};

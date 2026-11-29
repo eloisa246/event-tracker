@@ -2,7 +2,7 @@ import React,{useState,useEffect,useMemo,useRef} from 'react';
 import {html} from '../lib/html.js';
 import {ago,cap,first,fmt} from '../lib/helpers.js';
 import {alignText,confWord,desireText,investText,momWord,stageSuggest} from '../lib/intelligence.js';
-import {DIMS,SEASONS,STAGES,TRAJ,TRAJ_L,TYPES,cv} from '../lib/vocab.js';
+import {DIMS,SEASONS,STAGES,TRAJ,TRAJ_L,TYPES,cv,onC} from '../lib/vocab.js';
 import {Atlas} from '../screens/Atlas.js';
 import {Possible} from '../screens/Possibilities.js';
 import {Glyph,Spark,Track,circleColor} from '../ui/atoms.js';
@@ -42,10 +42,10 @@ function Overview({ui,p,st,set}){
       <div><div class="mono-s muted">Investment · both of you</div><h3>${st.inits.length<2?'Unclear':st.share>.68?'Mostly you':st.share<.32?`Mostly ${f}`:'Shared'}</h3>
         <div class="inits" aria-label="Who started recent plans, newest first">${st.inits.map(i=>html`<i key=${i.id} class=${i.init==='me'?'me':i.init==='mutual'?'mu':''} title=${`${fmt(i.date)}: ${i.init==='me'?'you':i.init==='mutual'?'both':f}`}></i>`)}<span class="mono-s muted" style=${{marginLeft:6}}>● you ○ ${f} ◐ both</span></div>
         <p class="small">${investText(p,st)}</p></div>
-      <div><div class="mono-s muted">Alignment</div><h3>${st.align>.78?'In step':st.align>.55?'Near':'Out of step'}</h3>
+      <div><div class="mono-s muted">Alignment</div><h3>${!st.alignOk?'Too early':st.align>.78?'In step':st.align>.55?'Near':'Worth watching'}</h3>${st.alignOk&&html`
         <div class="track"><div class="ln"></div><div class="band" style=${{left:`${Math.min(p.desire,st.theirs)*100}%`,width:`${Math.abs(p.desire-st.theirs)*100}%`,background:'var(--amber)',opacity:.6}}></div>
           <div class="mk" style=${{left:`${p.desire*100}%`,background:'var(--ink)'}} title="What you want"></div><div class="mk" style=${{left:`${st.theirs*100}%`,background:'var(--bg)'}} title="What they seem to put in"></div></div>
-        <p class="small">${alignText(p,st)}</p><p class="mono-s muted">● your desire ○ their apparent investment</p></div>
+        `}<p class="small">${alignText(p,st)}</p>${st.alignOk&&html`<p class="mono-s muted">● your desire ○ what you’ve observed from them</p>`}</div>
       <div><div class="mono-s muted">Opportunity</div><h3>${st.opp>.7?'Natural':st.opp>.45?'Possible':'Takes effort'}</h3>
         <div class="small" style=${{display:'flex',flexDirection:'column',gap:3}}>${st.factors.map((x,i)=>html`<span key=${i}>${x[1]>0?'＋':'·'} ${x[0]}</span>`)}</div></div>
     </div>
@@ -56,8 +56,8 @@ function Overview({ui,p,st,set}){
       <div class="field"><label for="traj">What you’d like</label><select id="traj" value=${p.traj} onChange=${e=>{const v=e.target.value;set(x=>{x.traj=v});ui.setToast(`Goal updated. Suggestions for ${f} will follow it.`)}}>${TRAJ.map(t=>html`<option key=${t[0]} value=${t[0]}>${t[1]}</option>`)}</select></div>
       <div class="field"><label>Last time</label><div>${st.last?`${st.last.what}, ${ago(st.since)}`:'Nothing logged'}</div><span class="small muted">${st.last?(st.last.init==='me'?'You reached out':st.last.init==='them'?`${f} reached out`:st.last.init==='mutual'?'Mutual':'In passing'):''}</span></div>
       <div class="field"><label>Rhythm</label><div class="num">${st.freq<.4?'Less than monthly':st.freq<1.5?'About monthly':st.freq<3.5?'A few times a month':'Weekly or more'}</div><span class="small muted">Momentum ${momWord(st.mom).toLowerCase()}</span></div>
-      <div class="field"><label>Where it lives</label><div class="stack" style=${{height:12,marginTop:4}}><div style=${{width:`${st.intentShare*100}%`,background:'var(--ink)'}}></div><div style=${{flex:1,background:'var(--sunk)'}}></div></div>
-        <span class="small muted" style=${{marginTop:4}}>${Math.round(st.intentShare*100)}% intentional plans, the rest in passing at a shared place</span></div>
+      <div class="field"><label>Where it lives</label><div class="stack" style=${{height:12,marginTop:4}}><div style=${{width:`${st.ownShare*100}%`,background:'var(--ink)'}}></div><div style=${{flex:1,background:'var(--sunk)'}}></div></div>
+        <span class="small muted" style=${{marginTop:4}}>${Math.round(st.ownShare*100)}% of time together happens away from where you usually cross paths</span></div>
     </div>
   </div>`;
 }
@@ -106,7 +106,7 @@ function History({ui,p,st}){
 function Details({ui,p,set}){
   const {s}=ui;const [d,setD]=useState(()=>structuredClone(p));const [confirm,setConfirm]=useState(false);
   const F=(k,l,type='text')=>html`<div class="field"><label for=${'d-'+k}>${l}</label><input id=${'d-'+k} type=${type} value=${k.includes('.')?d[k.split('.')[0]][k.split('.')[1]]:d[k]} onChange=${e=>{const v=e.target.value;setD(o=>{const n={...o};if(k.includes('.')){const [a,b]=k.split('.');n[a]={...n[a],[b]:v}}else n[k]=v;return n})}}/></div>`;
-  return html`<form style=${{display:'flex',flexDirection:'column',gap:22}} onSubmit=${e=>{e.preventDefault();set(x=>{Object.assign(x,{...d,interests:typeof d.interests==='string'?d.interests.split(',').map(t=>t.trim().toLowerCase()).filter(Boolean):d.interests,close:+d.close,signif:+d.signif})});ui.setToast('Saved.')}}>
+  return html`<form style=${{display:'flex',flexDirection:'column',gap:22}} onSubmit=${e=>{e.preventDefault();set(x=>{Object.assign(x,{...d,interests:typeof d.interests==='string'?d.interests.split(',').map(t=>t.trim().toLowerCase()).filter(Boolean):d.interests,close:+d.close,signif:+d.signif});if(+d.close!==p.close)x.manual.close=true});ui.setToast('Saved.')}}>
     <div class="form">${F('name','Name')}${F('pron','Pronouns')}
       <div class="field"><label for="d-type">Kind of relationship</label><select id="d-type" value=${d.type} onChange=${e=>setD({...d,type:e.target.value})}>${Object.entries(TYPES).map(([k,l])=>html`<option key=${k} value=${k}>${l}</option>`)}</select></div>
       ${F('rel','Role (optional, e.g. Sister, Advisor)')}${F('city','City')}${F('contact.phone','Phone','tel')}${F('contact.email','Email','email')}

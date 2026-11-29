@@ -8,6 +8,7 @@ import {Plans} from '../screens/Plans.js';
 import {circleColor} from '../ui/atoms.js';
 
 function briefing(s,ST){
+  if(s.ix.filter(i=>i.date<=s.today).length<4)return `Your Atlas holds ${s.people.length} ${s.people.length===1?'person':'people'} across ${s.circles.length} circle${s.circles.length===1?'':'s'}. Log a moment or two after time with people and Milieu will start to notice patterns. Nothing is expected of you today.`;
   const T=s.today,recent=s.people.filter(p=>diff(T,p.met.when)<=100);
   const byC={};recent.forEach(p=>(p.circles.length?p.circles:['_']).forEach(c=>byC[c]=(byC[c]||0)+1));
   const topC=Object.entries(byC).sort((a,b)=>b[1]-a[1]).slice(0,2).map(([c])=>c==='_'?'chance meetings':(s.circles.find(x=>x.id===c)||{}).name);

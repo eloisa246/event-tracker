@@ -1,4 +1,4 @@
-html,body{height:100%}
+html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--ink);font-family:var(--display);font-size:15px;line-height:1.5;overflow:hidden;-webkit-font-smoothing:antialiased}
 *,*::before,*::after{box-sizing:border-box}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -202,3 +202,59 @@ input[type=range]{width:100%;accent-color:var(--ink)}
 .dial-cap{display:flex;justify-content:space-between}
 .capmode{display:grid;grid-template-columns:28px 1fr;gap:12px;text-align:left;background:none;border:0;border-top:1px solid var(--rule);padding:14px 0;cursor:pointer;align-items:start}
 .capmode[aria-pressed="true"] b{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
+
+/* ---------- areas: one system, five atmospheres ---------- */
+/* Atlas: immersive night ground, ivory marks */
+.area-atlas{--bg:#12120F;--paper:#1C1B17;--sunk:#29271F;--ink:#EDE8DC;--ink-2:#C9C2B1;--ink-3:#9A9381;--rule:rgba(237,232,220,.22);--rule-2:rgba(237,232,220,.08);
+  --moss:#5AB673;--ox:#D9675C;--peri:#97A5EC;--amber:#EBB457;--clay:#DD875B;--slate:#8AAAB8;--plum:#C091BC;--on-deep:#15140F;background:var(--bg);color:var(--ink);color-scheme:dark}
+.area-atlas .atlas{background:radial-gradient(circle at 50% 52%,#1E1D18 0,#12120F 62%)}
+/* Possibilities: playful, saturated, paper cut-outs */
+.poss-hero{background:#F2C230;color:#15140F;padding:22px 20px 26px;border-radius:2px;display:flex;flex-direction:column;gap:10px;position:relative;overflow:hidden}
+.poss-hero .serif{color:#15140F}
+.poss-dots{width:min(100%,360px);margin-bottom:-6px}
+@media (min-width:760px){.poss-hero{padding:30px 34px}.poss-dots{position:absolute;right:20px;top:20px;width:340px;opacity:.95}.poss-hero>h1,.poss-hero>p{max-width:56%}}
+.area-possibilities .poss .t{font-stretch:118%}
+/* Profiles: intimate, warm paper, more serif */
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]) .area-person{--bg:#F1E8DA;--paper:#F8F1E6;--sunk:#E7DCCB}}
+:root[data-theme="light"] .area-person{--bg:#F1E8DA;--paper:#F8F1E6;--sunk:#E7DCCB}
+.area-person{background:var(--bg)}
+.area-person .four p.small,.area-person .rowi .small{font-family:var(--serif);font-size:16px;line-height:1.35}
+/* Plans: clean and utilitarian */
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]) .area-plans{--bg:#FAF9F6;--paper:#FFFFFF;--sunk:#EFEDE7}}
+:root[data-theme="light"] .area-plans{--bg:#FAF9F6;--paper:#FFFFFF;--sunk:#EFEDE7}
+.area-plans{background:var(--bg)}
+.area-plans .sec-h{border-top-width:1px}
+
+/* ---------- onboarding ---------- */
+.ob{height:100%;display:grid;grid-template-rows:minmax(220px,38vh) 1fr;background:#12120F;color:#EDE8DC}
+.ob-stage{position:relative;display:grid;place-items:center;overflow:hidden;background:radial-gradient(circle at 50% 50%,#201F1A 0,#12120F 65%)}
+.ob-atlas{width:100%;height:100%;display:block}
+.ob-in{animation:obin .9s cubic-bezier(.3,.7,.2,1) both}
+@keyframes obin{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:none}}
+.ob-atlas .mv{transition:transform .9s cubic-bezier(.3,.7,.2,1)}
+.ob-count{position:absolute;left:16px;bottom:10px;color:#9A9381}
+.ob-panel{background:var(--bg);color:var(--ink);display:flex;flex-direction:column;min-height:0;border-radius:10px 10px 0 0}
+.ob-steps{display:flex;gap:14px;overflow-x:auto;scrollbar-width:none;padding:14px max(18px,env(safe-area-inset-right,0px)) 0 max(18px,env(safe-area-inset-left,0px));font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)}
+.ob-steps span{white-space:nowrap;padding-bottom:6px;border-bottom:2px solid transparent}
+.ob-steps .on{color:var(--ink);border-color:var(--ink)}
+.ob-steps .done{color:var(--ink-2)}
+.ob-body{flex:1;overflow:auto;padding:18px max(18px,env(safe-area-inset-right,0px)) 18px max(18px,env(safe-area-inset-left,0px))}
+.ob-q{display:flex;flex-direction:column;gap:18px;max-width:560px}
+.ob-h{font-size:clamp(34px,6vw,56px)}
+.ob-lede{font-size:21px;line-height:1.25;color:var(--ink-2)}
+.ob-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px max(18px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(18px,env(safe-area-inset-left,0px));border-top:1px solid var(--rule)}
+.ob-choice{display:flex;flex-wrap:wrap;gap:6px}
+.ob-choice button{border:1px solid var(--ink);background:transparent;border-radius:999px;padding:7px 13px;cursor:pointer;font-size:13.5px}
+.ob-choice button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.ob-list{display:flex;flex-direction:column}
+.ob-item{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--rule-2)}
+.ob-item input{flex:1;border:0;background:transparent;padding:4px 0;font-weight:600}
+.ob-add{display:flex;flex-direction:column;gap:12px;border:1px solid var(--ink);padding:14px;border-radius:2px}
+@media (min-width:900px){
+  .ob{grid-template-rows:1fr;grid-template-columns:1.1fr 1fr}
+  .ob-panel{border-radius:0}
+  .ob-body{padding:30px 44px}.ob-steps{padding:24px 44px 0}.ob-foot{padding:16px 44px}
+}
+@media (prefers-reduced-motion:reduce){.ob-in{animation:none}.ob-atlas .mv{transition:none}}
+.poss-hero>h1{font-size:clamp(44px,6.4vw,72px)!important}
+@media (min-width:760px){.poss-dots{width:min(300px,38%)}}

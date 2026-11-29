@@ -4,7 +4,7 @@ import {ago,avg,clamp,first,hash,iso,list,r2} from '../lib/helpers.js';
 import {momWord} from '../lib/intelligence.js';
 import {layout,rad} from '../lib/layout.js';
 import {P} from '../lib/seed.js';
-import {COLORS,STAGES,cv} from '../lib/vocab.js';
+import {COLORS,STAGES,cv,onC,TRAJ_D} from '../lib/vocab.js';
 import {People} from '../screens/People.js';
 import {Glyph,Seg,circleColor} from '../ui/atoms.js';
 
@@ -119,7 +119,7 @@ function Atlas({ui}){
       <div class="scrollx" role="group" aria-label="Lens">${LENSES.map(([k,l])=>html`<button key=${k} class="chip sm lens" aria-pressed=${lens===k} onClick=${()=>{setLens(k);setLegend(true)}}>${l}</button>`)}</div>
       <div class="modebar">
         <${Seg} opts=${[['people','People'],['communities','Circles']]} v=${level} on=${setLevel}/>
-        <${Seg} opts=${[[false,'Now'],[true,'Nov 2025']]} v=${past} on=${v=>{setPast(v);setSel(null)}}/>
+        ${s.people.some(p=>p.closePast!=null)&&html`<${Seg} opts=${[[false,'Now'],[true,'A year ago']]} v=${past} on=${v=>{setPast(v);setSel(null)}}/>`}
         <button class="chip sm lens" aria-pressed=${panel} onClick=${()=>setPanel(!panel)}>Edit Atlas</button>
         ${iso&&html`<button class="chip sm" aria-pressed="true" onClick=${()=>setIso(null)}>${iso==='_'?'Unsorted':(s.circles.find(c=>c.id===iso)||{}).name} ✕</button>`}
       </div>

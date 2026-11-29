@@ -90,7 +90,7 @@ function seed(){
    X(132,['p5'],'Phone call','i','them',1,4,'Jonah asked when I’d be back in Portland.'),
    X(210,['p19'],'Ran into her at Powell’s','c','na',0,3,''),
   ];
-  const ix=raw.map((r,i)=>({id:'i'+i,date:addDays(T0,-r.ago),people:r.pp,what:r.what,kind:r.kind==='i'?'intentional':'incidental',init:r.init,fmt:r.pp.length>1?'group':'one',
+  const ix=raw.map((r,i)=>({id:'i'+i,date:addDays(T0,-r.ago),people:r.pp,what:r.what,kind:r.kind==='i'?'intentional':'incidental',setting:r.kind==='i'?'own':'shared',init:r.init,fmt:r.pp.length>1?'group':'one',
     level:r.en==null?'quick':'checkin',feel:r.en==null?null:Object.fromEntries(r.pp.map(id=>[id,{energy:r.en,ease:r.ease}])),note:r.note}));
   const plans=[
    {id:'pl1',date:'2026-11-30',title:'Hana’s interview at the Smart Museum',type:'milestone',people:['p13'],note:''},
@@ -101,7 +101,7 @@ function seed(){
    {id:'pl6',date:'2026-12-13',title:'Akerman retrospective closes',type:'reminder',people:[],note:''},
    {id:'pl7',date:'2026-12-19',title:'Fly to Tucson',type:'plan',people:['p6','p7'],note:''},
   ];
-  return {v:2,today:T0,capacity:'cultivation',circles,people,connections,ix,plans,recs:{dismissed:{},snoozed:{},feedback:{}},possDismissed:{},pins:{},nextId:500,changes:[
+  return {v:3,onboarded:true,sample:true,user:{name:'',city:'Chicago',interests:['film','ceramics','essays','cooking','architecture','novels','organizing','swimming']},today:T0,capacity:'cultivation',circles,people,connections,ix,plans,recs:{dismissed:{},snoozed:{},feedback:{}},possDismissed:{},pins:{},nextId:500,changes:[
     {date:'2026-11-14',text:'Joaquín Vela joined your Atlas.'},{date:'2026-11-10',text:'Marcus Hale joined your Atlas.'},{date:'2026-11-02',text:'Simone moved from Social ally to Burgeoning friendship.'}],reflections:{}};
 }
 

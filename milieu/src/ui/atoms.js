@@ -1,7 +1,7 @@
 import React,{useState,useEffect,useMemo,useRef} from 'react';
 import {html} from '../lib/html.js';
 import {clamp,r2} from '../lib/helpers.js';
-import {DIMS,STAGES} from '../lib/vocab.js';
+import {DIMS,STAGES,TRAJ_D} from '../lib/vocab.js';
 
 const Ic={
  today:html`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8"/><path d="M12 4v3M12 17v3M4 12h3M17 12h3"/></svg>`,

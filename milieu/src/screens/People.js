@@ -1,5 +1,6 @@
 import React,{useState,useEffect,useMemo,useRef} from 'react';
 import {html} from '../lib/html.js';
+import {STAGES} from '../lib/vocab.js';
 import {ago,clamp} from '../lib/helpers.js';
 import {momWord} from '../lib/intelligence.js';
 import {TRAJ_L,cv} from '../lib/vocab.js';

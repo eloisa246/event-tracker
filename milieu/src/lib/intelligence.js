@@ -11,9 +11,10 @@ function stats(s,p){
   const last=ix[0], since=last?diff(T,last.date):null;
   const within=(i,a,b)=>{const d=diff(T,i.date);return d>=a&&d<=b};
   const in90=ix.filter(i=>within(i,0,90));
-  const freq=in90.length/3;
+  const freq=in90.length>=2||!p.baseline||p.baseline.freq==null?in90.length/3:p.baseline.freq;
   const intent=ix.filter(i=>i.kind==='intentional');
   const intentShare=ix.length?intent.length/ix.length:0;
+  const ownShare=ix.length?ix.filter(i=>(i.setting||(i.kind==='intentional'?'own':'shared'))==='own').length/ix.length:0;
   const inits=intent.filter(i=>i.init!=='na').slice(0,8);
   const me=inits.filter(i=>i.init==='me').length, mu=inits.filter(i=>i.init==='mutual').length, them=inits.length-me-mu;
   const share=inits.length?(me+mu*.5)/inits.length:.5;
@@ -29,6 +30,7 @@ function stats(s,p){
   const conf=clamp(.12+checks.length*.09+Math.min(yrs,4)*.12,.1,1);
   const theirs=clamp(.5*(inits.length>=2?(1-share)*1.6:.5)+.5*(p.dims.recip??.5));
   const align=1-Math.abs(p.desire-theirs);
+  const alignOk=inits.length>=4&&checks.length>=2;
   const intent60=intent.filter(i=>within(i,0,60)&&i.fmt==='one').length;
   const intent30=intent.filter(i=>within(i,0,30)).length;
   // opportunity
@@ -40,7 +42,7 @@ function stats(s,p){
   if(shared.length)factors.push([`Shared interest${shared.length>1?'s':''}: ${list(shared)}`,Math.min(shared.length,3)*.07]);
   const opp=clamp(.12+factors.reduce((t,f)=>t+f[1],0));
   const deg=s.connections.filter(c=>c[0]===p.id||c[1]===p.id).length;
-  return {ix,last,since,freq,intentShare,inits,me,mu,them,share,mom,checks:checks.length,conf,theirs,align,opp,factors,shared,intent60,intent30,deg,n:ix.length,quiet:(since==null||since>60||p.season==='Resting'||p.season==='Receding'||p.stage==='Dormant connection')};
+  return {ix,last,since,freq,intentShare,ownShare,alignOk,inits,me,mu,them,share,mom,checks:checks.length,conf,theirs,align,opp,factors,shared,intent60,intent30,deg,n:ix.length,quiet:((since==null&&!p.baseline)||(since==null&&p.baseline&&p.baseline.freq!=null&&p.baseline.freq<.25)||since>60||p.season==='Resting'||p.season==='Receding'||p.stage==='Dormant connection')};
 }
 const momWord=m=>m>.35?'Rising':m>.12?'Gathering':m<-.35?'Receding':m<-.12?'Slowing':'Steady';
 const confWord=c=>c<.35?'Tentative':c<.65?'Forming':'Settled';
@@ -49,6 +51,10 @@ function investText(p,st){const f=first(p);if(st.inits.length<2)return 'Too few 
   if(st.share>.68)return `You started ${st.me+(st.mu?` (plus ${st.mu} mutual)`:'')} of the last ${st.inits.length} plans.`;
   if(st.share<.32)return `${f} started ${st.them} of the last ${st.inits.length} plans.`;return 'Initiative has moved both ways.'}
 function alignText(p,st){const f=first(p),P=pr(p);
+  if(!st.alignOk)return `Too early to say. Milieu waits for at least four plans and two check-ins before comparing (so far: ${st.inits.length} and ${st.checks}). Until then it won’t guess at what ${f} puts in.`;
+  const base=` Based on ${st.inits.length} plans and ${st.checks} check-ins, and only what you’ve observed.`;
+  return alignTextCore(p,st,f,P)+base}
+function alignTextCore(p,st,f,P){
   if(st.align>.78)return 'What you want and what you each put in look compatible.';
   if(p.desire>st.theirs)return `You may want a little more than this has room for right now. That describes the pattern, not how ${f} feels.`;
   return `${cap(P.s)} seem${P.s==='they'?'':'s'} to be reaching toward you more than you are reaching back. Worth noticing whether that suits you.`}
@@ -67,12 +73,12 @@ function recommendations(s,ST){
   const T=s.today,out=[],byId=Object.fromEntries(s.people.map(p=>[p.id,p]));
   for(const p of s.people){
     const st=ST[p.id],f=first(p),P=pr(p);
+    const tr=p.traj; if(['letgo','space','boundaries'].includes(tr))continue; // your boundaries override every suggestion
     const bd=nextBday(p,T);
     if(bd!=null&&bd<=10){const g=p.archive.gifts[0];out.push({id:`bd-${p.id}-${T.slice(0,4)}`,kind:'date',pid:p.id,w:bd<=3?9:6,
       title:bd===0?`It’s ${f}’s birthday today.`:`${f}’s birthday is ${bd===1?'tomorrow':relDay(addDays(T,bd),T).startsWith('T')?'in '+bd+' days':(bd<7?'on '+fmt(addDays(T,bd),{weekday:'long'}):'in '+bd+' days')}.`,
       body:g?`From your archive: “${g}”`:'Nothing in your gift notes yet.',why:[`Birthday saved as ${fmt(`2000-${p.bday}`,{day:'numeric',month:'long'})}.`],
       act:{t:'plan',title:`${f}’s birthday`,type:'reminder',date:addDays(T,Math.max(0,bd-1)),people:[p.id]},label:'Set a reminder'})}
-    const tr=p.traj; if(['letgo'].includes(tr))continue;
     const last3=st.inits.slice(0,3);
     if(last3.length===3&&last3.every(i=>i.init==='them')&&!['space','boundaries'].includes(tr))
       out.push({id:`rc-${p.id}-${last3[0].id}`,kind:'reciprocate',pid:p.id,w:7,title:`${f} started your last three plans.`,body:`This could be a good moment to suggest the next one yourself.`,why:last3.map(i=>`${fmt(i.date)} · ${i.what}, ${f}’s idea`),act:{t:'plan',title:`Something with ${f}`,type:'plan',people:[p.id]},label:'Suggest a plan'});
@@ -87,7 +93,7 @@ function recommendations(s,ST){
     if(tr==='reconnect'&&st.since!=null&&st.since>45){const hook=p.interests.find(t=>USER.interests.includes(t));
       out.push({id:`re-${p.id}-${T.slice(0,7)}`,kind:'reconnect',pid:p.id,w:6,title:`You said you’d like to reconnect with ${f}.`,body:`It’s been ${ago(st.since).replace(' ago','')}. ${st.last&&st.last.note?`Last time, “${st.last.note}”`:hook?`You both care about ${hook}.`:''}`,why:[`Your goal: reconnect`,`Season: ${p.season.toLowerCase()}`],act:{t:'log',people:[p.id],what:'Phone call',kind:'intentional',init:'me'},label:'Log a call'})}
   }
-  for(const pl of s.plans){const d=diff(pl.date,T);if(pl.type==='milestone'&&d>=0&&d<=2&&pl.people.length){const p=byId[pl.people[0]];if(!p)continue;
+  for(const pl of s.plans){const d=diff(pl.date,T);if(pl.type==='milestone'&&d>=0&&d<=2&&pl.people.length){const p=byId[pl.people[0]];if(!p||['letgo','space','boundaries'].includes(p.traj))continue;
     out.push({id:`ms-${pl.id}`,kind:'moment',pid:p.id,w:10,title:`${pl.title}, ${d===0?'today':d===1?'tomorrow':'in two days'}.`,body:`Send ${pr(p).o} a little encouragement.`,why:[`From your plans: ${pl.title}`],act:{t:'log',people:pl.people,what:'Texts',kind:'intentional',init:'me'},label:'Log a message'})}}
   const PO=possibilities(s,ST).slice(0,1);
   for(const x of PO)out.push({id:`po-${x.id}`,kind:'intro',pid:x.people[0],w:5,title:x.title,body:x.body,why:x.why,act:{t:'plan',title:x.plan,type:'plan',people:x.people},label:'Make it a plan'});
@@ -128,7 +134,7 @@ function architecture(s,ST){
   const T=s.today,counts={};let tot=0;
   for(const i of s.ix){if(diff(T,i.date)>60||i.date>T)continue;for(const id of i.people){const p=s.people.find(x=>x.id===id);if(!p)continue;const cs=p.circles.length?p.circles:['_'];cs.forEach(c=>{counts[c]=(counts[c]||0)+1/cs.length;tot+=1/cs.length})}}
   const bridges=s.people.filter(p=>p.circles.length>1||s.connections.some(c=>{const o=c[0]===p.id?c[1]:c[1]===p.id?c[0]:null;if(!o)return false;const q=s.people.find(x=>x.id===o);return q&&!q.circles.some(cc=>p.circles.includes(cc))}));
-  const ctxOnly=s.people.filter(p=>ST[p.id].n>=2&&ST[p.id].intentShare===0);
+  const ctxOnly=s.people.filter(p=>ST[p.id].n>=2&&ST[p.id].ownShare===0);
   const pockets=s.circles.map(c=>({c,n:s.people.filter(p=>p.circles.includes(c.id)&&diff(T,p.met.when)<120).length})).filter(x=>x.n>=2);
   const top=Object.entries(counts).sort((a,b)=>b[1]-a[1])[0];
   return {counts,tot,bridges,ctxOnly,pockets,top};
