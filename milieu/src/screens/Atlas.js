@@ -27,7 +27,7 @@ function paintPools(groups,dark,focus){
   const css=getComputedStyle(document.documentElement);
   for(const {id,color,pts} of groups){const [R,G,B]=hexRgb(css.getPropertyValue('--'+color).trim()||'#888888');const a=(dark?.9:1)*(focus&&focus!==id?.18:1);
   for(const q of pts){for(let k=0;k<7;k++){const h1=hash(q.p.id+'x'+k),h2=hash(q.p.id+'y'+k),h3=hash(q.p.id+'r'+k);
-    const x=q.x+(h1-.5)*(q.rr+40)*1.1,y=q.y+(h2-.5)*(q.rr+40)*1.1,rad=(q.rr+46)*(.65+h3*.7);
+    const x=q.x+(h1-.5)*(q.rr+30)*.5,y=q.y+(h2-.5)*(q.rr+30)*.5,rad=(q.rr+44)*(.75+h3*.5);
     const gr=g.createRadialGradient(x,y,0,x,y,rad);gr.addColorStop(0,`rgba(${R},${G},${B},${.085*a})`);gr.addColorStop(.62,`rgba(${R},${G},${B},${.06*a})`);gr.addColorStop(.86,`rgba(${R},${G},${B},${.025*a})`);gr.addColorStop(1,`rgba(${R},${G},${B},0)`);
     g.fillStyle=gr;g.beginPath();g.arc(x,y,rad,0,Math.PI*2);g.fill()}}}
   return c.toDataURL('image/png');
@@ -118,7 +118,7 @@ function Atlas({ui}){
         if(ex<0){ui.upd(n=>{n.connections.push([d.id,to,.4,{s:'friendly',type:null,mode:null}])});setNewEdge(d.id+to);setEdge(s.connections.length);buzz(s,12)}else setEdge(ex)}return}
     if(d.type==='node'){if(!d.moved){choose(d.id);return}
       const {x,y}=d.cur;const c=r2(closeFromR(Math.hypot(x,y))),p=byId[d.id],was=typeof p.close==='number'?p.close:null;
-      ui.upd(n=>{n.pins[d.id]={x:r2(x),y:r2(y)};const q=n.people.find(z=>z.id===d.id);q.close=c;q.manual.close=true});
+      ui.upd(n=>{n.pins={};const q=n.people.find(z=>z.id===d.id);q.close=c;q.manual.close=true});
       if(d.el)d.el.classList.remove('held');setDragWord(null);buzz(s,10);
       ui.setToast(was==null?`${first(p)} placed: ${RING_WORD(c).toLowerCase()}.`:c>was+.04?`${first(p)} feels closer now.`:c<was-.04?`${first(p)} has moved outward.`:`${first(p)} settled.`);return}
     if(d.moved)return;

@@ -54,20 +54,28 @@ function layout(s,ST,lens,past,mem){
     const v=lensVal(p,lens,past);const tr=v==null?rad(0)+28:rad(v);
     let ax=0,ay=0;for(const c of p.circles){if(anc[c]==null)continue;ax+=Math.cos(anc[c]);ay+=Math.sin(anc[c])}
     let ta;if(ax||ay)ta=Math.atan2(ay,ax);else ta=hash(p.id)*Math.PI*2; // no circle: their own quiet place
-    const spread=(hash(p.id+'s')-.5)*.55;ta+=spread;
+    const spread=(hash(p.id+'s')-.5)*.22;ta+=spread;
     const prev=mem.pos&&mem.pos[p.id];const start=prev||{x:Math.cos(ta)*tr,y:Math.sin(ta)*tr};
     return {id:p.id,tr,ta,unknown:v==null,x:start.x,y:start.y,rr:nodeR(p,ST[p.id],lens),bridge:p.circles.length>1}});
   const idx=Object.fromEntries(N.map((A,i)=>[A.id,i]));
   const links=s.connections.filter(c=>idx[c[0]]!=null&&idx[c[1]]!=null);
-  for(let it=0;it<180;it++){const cool=1-it/220;
-    for(const A of N){ // closeness (radius) and belonging (angle toward the circle's anchor)
-      const d=Math.hypot(A.x,A.y)||.01;const kr=(A.tr-d)/d*.22;A.x+=A.x*kr;A.y+=A.y*kr;
-      const tx=Math.cos(A.ta)*A.tr,ty=Math.sin(A.ta)*A.tr;const kc=A.bridge?.05:.035;A.x+=(tx-A.x)*kc*cool;A.y+=(ty-A.y)*kc*cool}
-    for(const c of links){const A=N[idx[c[0]]],B=N[idx[c[1]]];const dx=B.x-A.x,dy=B.y-A.y,d=Math.hypot(dx,dy)||.01;const ideal=A.rr+B.rr+70;if(d<=ideal)continue;
-      const f=(d-ideal)/d*.012*(c[2]??.3)*cool;A.x+=dx*f;A.y+=dy*f;B.x-=dx*f;B.y-=dy*f}
+  const groups={};N.forEach(A=>{for(const c of byId[A.id].circles)(groups[c]=groups[c]||[]).push(A)});
+  for(let it=0;it<260;it++){const cool=Math.max(.15,1-it/260);
+    for(const A of N){ // closeness: keep each person at their distance from you
+      const d=Math.hypot(A.x,A.y)||.01;const kr=(A.tr-d)/d*.25;A.x+=A.x*kr;A.y+=A.y*kr}
+    for(const A of N){ // belonging: drift toward the circle's place around you
+      const tx=Math.cos(A.ta)*A.tr,ty=Math.sin(A.ta)*A.tr;const kc=.05*cool;A.x+=(tx-A.x)*kc;A.y+=(ty-A.y)*kc}
+    for(const c in groups){const g=groups[c];if(g.length<2)continue; // a circle holds together around its own middle
+      const cx=g.reduce((t,A)=>t+A.x,0)/g.length,cy=g.reduce((t,A)=>t+A.y,0)/g.length;for(const A of g){const k=.06*cool/(byId[A.id].circles.length||1);A.x+=(cx-A.x)*k;A.y+=(cy-A.y)*k}}
+    for(const c of links){const A=N[idx[c[0]]],B=N[idx[c[1]]];const dx=B.x-A.x,dy=B.y-A.y,d=Math.hypot(dx,dy)||.01;const ideal=A.rr+B.rr+48;if(d<=ideal)continue; // every line wants to be short
+      const f=(d-ideal)/d*.05*(.5+(c[2]??.3))*cool;A.x+=dx*f;A.y+=dy*f;B.x-=dx*f;B.y-=dy*f}
     for(let i=0;i<N.length;i++)for(let j=i+1;j<N.length;j++){const A=N[i],B=N[j];const dx=B.x-A.x,dy=B.y-A.y,d=Math.hypot(dx,dy)||.01;const m=A.rr+B.rr+34; // signatures + names never overlap
       if(d<m){const k=(m-d)/2/d;A.x-=dx*k;A.y-=dy*k;B.x+=dx*k;B.y+=dy*k}}}
-  const pos={};for(const A of N){const pin=!past&&lens==='closeness'&&s.pins[A.id];pos[A.id]=pin?{x:pin.x,y:pin.y,rr:A.rr,unknown:A.unknown}:{x:+A.x.toFixed(1),y:+A.y.toFixed(1),rr:A.rr,unknown:A.unknown}}
+  for(const A of N){const d=Math.hypot(A.x,A.y)||.01;const k=1+(A.tr-d)/d*.6;A.x*=k;A.y*=k} // settle back onto true closeness
+  for(let it=0;it<40;it++){for(let i=0;i<N.length;i++)for(let j=i+1;j<N.length;j++){const A=N[i],B=N[j];const dx=B.x-A.x,dy=B.y-A.y,d=Math.hypot(dx,dy)||.01;const m=A.rr+B.rr+34;
+      if(d<m){const k=(m-d)/2/d;A.x-=dx*k;A.y-=dy*k;B.x+=dx*k;B.y+=dy*k}}
+    for(const A of N){const d=Math.hypot(A.x,A.y)||.01;const k=1+(A.tr-d)/d*.05;A.x*=k;A.y*=k}} // final pass: clear overlaps, closeness barely bent
+  const pos={};for(const A of N){pos[A.id]={x:+A.x.toFixed(1),y:+A.y.toFixed(1),rr:A.rr,unknown:A.unknown}}
   mem.anchors=anc;mem.pos=Object.fromEntries(Object.entries(pos).map(([k,v])=>[k,{x:v.x,y:v.y}]));
   return pos;
 }
