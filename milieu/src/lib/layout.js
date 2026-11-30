@@ -18,21 +18,31 @@ function circleTies(s){
   const add=(a,b,w)=>{if(a===b)return;const k=key(a,b);W[k]=(W[k]||0)+w};
   const byId=Object.fromEntries(s.people.map(p=>[p.id,p]));
   for(const p of s.people)for(let i=0;i<p.circles.length;i++)for(let j=i+1;j<p.circles.length;j++)add(p.circles[i],p.circles[j],2.5); // shared members
-  for(const c of s.connections){const A=byId[c[0]],B=byId[c[1]];if(!A||!B)continue;const w=(c[2]??.3);for(const a of A.circles)for(const b of B.circles)add(a,b,w)}  // friendships across circles
+  for(const c of s.connections){const A=byId[c[0]],B=byId[c[1]];if(!A||!B)continue;const w=1.2+(c[2]??.3)*1.5;for(const a of A.circles)for(const b of B.circles)add(a,b,w)}  // friendships across circles
   const T=s.today;for(const i of s.ix||[]){if(!i.date||i.date>T)continue;const age=(new Date(T)-new Date(i.date))/864e5;if(age>90)continue;
     const cs=[...new Set(i.people.flatMap(id=>(byId[id]||{circles:[]}).circles))];for(let a=0;a<cs.length;a++)for(let b=a+1;b<cs.length;b++)add(cs[a],cs[b],.6*(1-age/90))} // time spent together across circles
   return {ids,W,get:(a,b)=>W[key(a,b)]||0};
 }
 
-/* Place circle anchors on the unit circle: tied circles attract, all circles gently repel. */
+/* Place circle anchors around you.
+   The order is built from the ties themselves: start from the most connected circle and keep
+   attaching the circle most tied to either end of the chain, so connected circles become neighbours.
+   Tied neighbours sit closer together than untied ones. The whole ring is then rotated to stay as
+   near as possible to where circles were before, so changes read as circles drifting, not spinning. */
 function anchors(s,prev){
-  const {ids,get}=circleTies(s);const n=ids.length;
-  const P=ids.map((id,i)=>{const pa=prev&&prev[id];const a=pa!=null?pa:i/Math.max(n,1)*Math.PI*2-Math.PI/2;return {id,x:Math.cos(a),y:Math.sin(a)}});
-  for(let it=0;it<140;it++){
-    for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){const A=P[i],B=P[j];const dx=B.x-A.x,dy=B.y-A.y,d=Math.hypot(dx,dy)||.001;
-      const w=get(A.id,B.id);const f=w*.012*d-.018/(d*d+.05);A.x+=dx/d*f;A.y+=dy/d*f;B.x-=dx/d*f;B.y-=dy/d*f}
-    for(const A of P){const d=Math.hypot(A.x,A.y)||.001;A.x/=d;A.y/=d}}
-  return Object.fromEntries(P.map(A=>[A.id,Math.atan2(A.y,A.x)]));
+  const {ids,get}=circleTies(s);const n=ids.length;if(!n)return {};
+  const total=id=>ids.reduce((t,o)=>t+get(id,o),0);
+  const left=[...ids].sort((a,b)=>total(b)-total(a)||ids.indexOf(a)-ids.indexOf(b));
+  const chain=[left.shift()];
+  while(left.length){let best=null,bw=-1,side=1;
+    for(const c of left){const wl=get(c,chain[0]),wr=get(c,chain[chain.length-1]);if(wr>bw){bw=wr;best=c;side=1}if(wl>bw){bw=wl;best=c;side=0}}
+    if(bw<=0){best=left[0];side=1}
+    left.splice(left.indexOf(best),1);side?chain.push(best):chain.unshift(best)}
+  const gaps=chain.map((c,i)=>{const nx=chain[(i+1)%n];return get(c,nx)>0?.6:1});
+  const sum=gaps.reduce((a,b)=>a+b,0);let acc=0;const base={};chain.forEach((c,i)=>{base[c]=acc/sum*Math.PI*2;acc+=gaps[i]});
+  let rot=-Math.PI/2;
+  if(prev){let sx=0,sy=0;for(const c of chain){if(prev[c]==null)continue;const d=prev[c]-base[c];sx+=Math.cos(d);sy+=Math.sin(d)}if(sx||sy)rot=Math.atan2(sy,sx)}
+  return Object.fromEntries(chain.map(c=>[c,base[c]+rot]));
 }
 
 function layout(s,ST,lens,past,mem){
