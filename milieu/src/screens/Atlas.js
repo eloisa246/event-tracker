@@ -3,7 +3,7 @@ import {flushSync} from 'react-dom';
 import {html} from '../lib/html.js';
 import {ago,avg,clamp,first,hash,r2} from '../lib/helpers.js';
 import {layout,rad} from '../lib/layout.js';
-import {COLORS,cv,TRAJ_D,FREQ_N,REL_L,CONN_S} from '../lib/vocab.js';
+import {COLORS,cv,TRAJ_D,FREQ_N,REL_L,CONN_S,DIMS,STAGES} from '../lib/vocab.js';
 import {circleColor} from '../ui/atoms.js';
 
 /* The Atlas as a living painting.
@@ -35,6 +35,21 @@ function paintPools(groups,dark,focus){
 const isDark=()=>{const t=document.documentElement.getAttribute('data-theme');return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
 
 const curve=(a,b)=>{const mx=(a.x+b.x)/2,my=(a.y+b.y)/2,nx=-(b.y-a.y)*.12,ny=(b.x-a.x)*.12;return `M${a.x} ${a.y}Q${mx+nx} ${my+ny} ${b.x} ${b.y}`};
+/* A person's relationship signature, drawn as their node.
+   Disc: circle pigment, brighter when warmer (hollow when warmth is unknown).
+   Rays: one per quality, clockwise from warmth at the top; length = strength; a dot = not yet known.
+   Inner rings: relationship stage. Quiet stretches soften the whole signature. */
+function Sig({p,r,col,quiet,unknown}){
+  const w=typeof p.dims.warmth==='number'?p.dims.warmth:null;const si=STAGES.indexOf(p.stage);const rings=p.stage==='Dormant connection'?1:Math.max(1,Math.min(si+1,5));
+  const r0=r+2.5,len=Math.max(7,r*.95),n=DIMS.length;
+  return html`<g opacity=${quiet?.55:1}>
+    ${DIMS.map((d,i)=>{const a=-Math.PI/2+i*Math.PI*2/n,v=p.dims[d.k];const cx=Math.cos(a),cy=Math.sin(a);
+      return v==null?html`<circle key=${d.k} cx=${cx*(r0+3)} cy=${cy*(r0+3)} r=".9" class="sig-dot"/>`
+        :html`<line key=${d.k} x1=${cx*r0} y1=${cy*r0} x2=${cx*(r0+v*len)} y2=${cy*(r0+v*len)} class="sig-ray" style=${{stroke:`color-mix(in oklab, var(--${col}), var(--ink) 35%)`}}/>`})}
+    <circle class="sig-disc" r=${r} style=${w==null?{fill:'var(--bg)',stroke:cv(col)}:{fill:`color-mix(in oklab, var(--${col}) ${Math.round(38+w*62)}%, var(--bg))`}} stroke-width="1.3" stroke-dasharray=${unknown?'2 2.5':null}/>
+    ${Array.from({length:rings},(_,i)=>html`<circle key=${i} r=${r*(1-(i+1)/(rings+1))} fill="none" class="sig-ring"/>`)}
+  </g>`;
+}
 function tint(s,p,st,lens){
   if(lens==='momentum')return st.mom>.12?'moss':st.mom<-.12?'peri':'slate';
   if(lens==='trajectory'){const t=p.traj;return ['closer','outside','integrate','time','repair','introduce'].includes(t)?'moss':t==='reconnect'?'amber':['boundaries','distance'].includes(t)?'peri':'slate'}
@@ -60,7 +75,8 @@ function Atlas({ui}){
   const [newEdge,setNewEdge]=useState(null);
   const gRef=useRef(),viewRef=useRef(null),commitT=useRef(0),wrapRef=useRef(),boxRef=useRef(),committed=useRef(null);
   const svgRef=useRef(),ptr=useRef(new Map()),drag=useRef(null),raf=useRef(0),born=useRef(Date.now());
-  const pos=useMemo(()=>layout(s,ST,lens,past),[s.people,s.circles,s.pins,s.connections,lens,past,ST]);
+  const mem=useRef({});
+  const pos=useMemo(()=>layout(s,ST,lens,past,mem.current),[s.people,s.circles,s.pins,s.connections,s.ix,lens,past,ST]);
   if(!viewRef.current)viewRef.current=view;
   if(!committed.current)committed.current=view;
   /* During a gesture the whole map moves as one composited layer (no repaint); real coordinates settle on release. */
@@ -118,7 +134,9 @@ function Atlas({ui}){
   const poolImg=useMemo(()=>{const groups=s.circles.map(c=>({id:c.id,color:c.color,pts:visible.filter(p=>p.circles.includes(c.id)).map(p=>({...pos[p.id],p}))})).filter(g=>g.pts.length);return groups.length?paintPools(groups,isDark(),focus):null},[pos,s.circles,focus]);
   const inFocus=p=>!focus||(focus==='_'?!p.circles.length:p.circles.includes(focus));
   const pools=s.circles.map(c=>{const m=visible.filter(p=>p.circles.includes(c.id));if(!m.length)return null;const pts=m.map(p=>({...P(p.id),p}));const cx=avg(pts.map(q=>q.x)),cy=avg(pts.map(q=>q.y));
-    return {c,pts,cx,cy,r:Math.max(70,...pts.map(q=>Math.hypot(q.x-cx,q.y-cy)+q.rr+40))}}).filter(Boolean);
+    const top=Math.min(...pts.map(q=>q.y-q.rr*2-12));return {c,pts,cx,cy,top,r:Math.max(70,...pts.map(q=>Math.hypot(q.x-cx,q.y-cy)+q.rr+40))}}).filter(Boolean);
+  const layersRef=useRef([]);
+  const poolLayers=useMemo(()=>{if(!poolImg)return [];const L=layersRef.current;if(L[L.length-1]!==poolImg)layersRef.current=[...L.slice(-1),poolImg];return layersRef.current},[poolImg]);
   const selP=sel&&byId[sel],selS=sel&&ST[sel];
   const showLabel=(p,r)=>view.k>1.3||r>=15||p.id===sel||neighbors.has(p.id)||(dragPos&&dragPos.id===p.id);
   const fresh=Date.now()-born.current<1200;
@@ -136,9 +154,9 @@ function Atlas({ui}){
       </defs>
       <g ref=${gRef} transform=${`translate(${view.x} ${view.y}) scale(${view.k})`}>
         <circle r="300" fill="url(#glow)"/>
-        <g class="pools">${poolImg&&html`<image class="pool-img" href=${poolImg} x=${-POOL_W/2} y=${-POOL_W/2} width=${POOL_W} height=${POOL_W}/>`}
+        <g class="pools">${poolLayers.map((src,i)=>html`<image key=${src.length+":"+src.slice(-24)} class=${"pool-img"+(i===poolLayers.length-1?" pool-in":"")} href=${src} x=${-POOL_W/2} y=${-POOL_W/2} width=${POOL_W} height=${POOL_W}/>`)}
           ${pools.map(t=>html`<circle key=${'h'+t.c.id} data-c=${t.c.id} cx=${t.cx} cy=${t.cy} r=${t.r} fill="transparent"/>`)}</g>
-        ${pools.map(t=>(view.k>.85||focus===t.c.id)&&html`<text key=${'l'+t.c.id} class="pool-name" x=${t.cx} y=${t.cy-t.r+6} text-anchor="middle" style=${{fill:`color-mix(in oklab, var(--${t.c.color}), var(--ink) 40%)`,opacity:focus&&focus!==t.c.id?.2:.9}}>${t.c.name}</text>`)}
+        ${pools.map(t=>(view.k>.85||focus===t.c.id)&&html`<text key=${'l'+t.c.id} class="pool-name" x=${t.cx} y=${t.top-6} text-anchor="middle" style=${{fill:`color-mix(in oklab, var(--${t.c.color}), var(--ink) 40%)`,opacity:focus&&focus!==t.c.id?.2:.9}}>${t.c.name}</text>`)}
         <g class="edges">${s.connections.map((c,i)=>{const a=P(c[0]),b=P(c[1]);if(!a||!b)return null;const A=byId[c[0]],B=byId[c[1]];const hi=sel&&(c[0]===sel||c[1]===sel);const off=(A&&!inFocus(A))||(B&&!inFocus(B));
           const sv=c[2],m=c[3]||{};const loose=sv==null||sv<=.25||m.mode==='viame';const d=curve(a,b);
           return html`<g key=${c[0]+c[1]} class=${'edge'+(newEdge===c[0]+c[1]?' emerge':'')} style=${{opacity:off?.06:sel&&!hi?.12:edge===i?1:hi?.95:.6}}>
@@ -156,15 +174,11 @@ function Atlas({ui}){
             <g class="bloom" style=${{animationDelay:fresh?`${i*55}ms`:'0ms'}}>
             <g class=${isN&&sel?'answer':''} style=${{animationDelay:`${160+hash(p.id)*240}ms`}}>
             <g class="breathe" style=${{animationDelay:`${-hash(p.id)*6}s`,animationDuration:`${5.5+hash(p.id+'b')*3}s`}}>
-              <circle r=${r+3} cy="3" fill="url(#shade)"/>
-              ${w==null?html`<circle r=${r} style=${{fill:'var(--bg)',stroke:cv(col)}} stroke-width="1.4"/>`
-                :html`<circle r=${r} fill=${`url(#nd-${col})`} style=${{opacity:.42+w*.58,transition:'opacity .8s'}}/>`}
-              ${q.unknown&&html`<circle r=${r+4} fill="none" style=${{stroke:cv(col)}} stroke-width="1" stroke-dasharray="1 4" stroke-linecap="round"/>`}
+              <${Sig} p=${p} r=${r} col=${col} quiet=${st.quiet} unknown=${q.unknown}/>
               ${lens==='reciprocity'&&st.inits.length>=2&&html`<path d=${(()=>{const t=1-st.share,a=t*Math.PI*2;if(t>=.999)return `M0 ${-r}A${r} ${r} 0 1 1 -.01 ${-r}Z`;return `M0 0L0 ${-r}A${r} ${r} 0 ${a>Math.PI?1:0} 1 ${Math.sin(a)*r} ${-Math.cos(a)*r}Z`})()} style=${{fill:'var(--ink)'}} opacity=".3"/>`}
               ${lens==='rhythm'&&(()=>{const a=ring(rh.freq?FREQ_N[rh.freq]:st.freq),dd=rh.desired?ring(FREQ_N[rh.desired]):null;return html`<g>${Array.from({length:a},(_,k)=>html`<circle key=${k} r=${r+5+k*5} fill="none" style=${{stroke:cv(col)}} stroke-width="1.6" opacity=${.5-k*.12}/>`)}${dd!=null&&dd>a&&html`<circle r=${r+5+(dd-1)*5} fill="none" style=${{stroke:'var(--amber)'}} stroke-width="1.4" stroke-dasharray="1 4" stroke-linecap="round"/>`}</g>`})()}
-              ${st.quiet&&html`<circle r=${r} style=${{fill:'var(--bg)'}} opacity=".32"/>`}
             </g></g></g>
-            ${showLabel(p,r)&&html`<text class="nm" y=${r+15} text-anchor="middle">${first(p)}</text>`}
+            ${showLabel(p,r)&&html`<text class="nm" y=${r+3+Math.max(7,r*.95)+13} text-anchor="middle">${first(p)}</text>`}
             ${dragging&&html`<text class="nm hint-word" y=${-r-10} text-anchor="middle">${RING_WORD(closeFromR(Math.hypot(q.x,q.y)))}</text>`}
             </g></g>`})}</g>
         <g aria-hidden="true" class="you"><circle r="30" fill="url(#glow)"/><circle r="15" fill="url(#pearl)"/><text y="32" text-anchor="middle" class="nm" style=${{fontStyle:'italic',fontFamily:'var(--serif)',fontSize:'15px'}}>you</text></g>
