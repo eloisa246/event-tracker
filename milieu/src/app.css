@@ -258,3 +258,9 @@ input[type=range]{width:100%;accent-color:var(--ink)}
 @media (prefers-reduced-motion:reduce){.ob-in{animation:none}.ob-atlas .mv{transition:none}}
 .poss-hero>h1{font-size:clamp(44px,6.4vw,72px)!important}
 @media (min-width:760px){.poss-dots{width:min(300px,38%)}}
+
+/* keep grid columns from growing to fit nowrap rows on phones */
+.ob{grid-template-columns:minmax(0,1fr)}
+.ob-panel,.ob-stage,.main{min-width:0}
+.app{grid-template-columns:minmax(0,1fr)}
+@media (min-width:900px){.app{grid-template-columns:212px minmax(0,1fr)}.ob{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
