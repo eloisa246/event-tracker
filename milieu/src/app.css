@@ -408,9 +408,11 @@ html.calm .ripple{display:none}
 
 /* signatures as nodes */
 .sig-ray{stroke-width:1.15;stroke-linecap:round}
-.sig-dot{fill:var(--ink-3);opacity:.55}
+.sig-dot{opacity:.75}
 .sig-ring{stroke:var(--paper);stroke-width:.7;opacity:.75}
 .nm{font:italic 400 13px var(--serif);fill:var(--ink-2)}
 .pool-in{animation:poolin 1.4s ease both}
 @keyframes poolin{from{opacity:0}}
 .node .mv{transition:transform 1.6s cubic-bezier(.22,.8,.22,1)}
+.pool-out{animation:poolout 1.4s ease forwards}
+@keyframes poolout{to{opacity:0}}

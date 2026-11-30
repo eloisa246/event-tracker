@@ -44,10 +44,10 @@ function Sig({p,r,col,quiet,unknown}){
   const r0=r+2.5,len=Math.max(7,r*.95),n=DIMS.length;
   return html`<g opacity=${quiet?.55:1}>
     ${DIMS.map((d,i)=>{const a=-Math.PI/2+i*Math.PI*2/n,v=p.dims[d.k];const cx=Math.cos(a),cy=Math.sin(a);
-      return v==null?html`<circle key=${d.k} cx=${cx*(r0+3)} cy=${cy*(r0+3)} r=".9" class="sig-dot"/>`
+      return v==null?html`<circle key=${d.k} cx=${cx*(r0+3.5)} cy=${cy*(r0+3.5)} r="1.5" class="sig-dot" style=${{fill:`color-mix(in oklab, var(--${col}), var(--ink) 25%)`}}/>`
         :html`<line key=${d.k} x1=${cx*r0} y1=${cy*r0} x2=${cx*(r0+v*len)} y2=${cy*(r0+v*len)} class="sig-ray" style=${{stroke:`color-mix(in oklab, var(--${col}), var(--ink) 35%)`}}/>`})}
-    <circle class="sig-disc" r=${r} style=${w==null?{fill:'var(--bg)',stroke:cv(col)}:{fill:`color-mix(in oklab, var(--${col}) ${Math.round(38+w*62)}%, var(--bg))`}} stroke-width="1.3" stroke-dasharray=${unknown?'2 2.5':null}/>
-    ${Array.from({length:rings},(_,i)=>html`<circle key=${i} r=${r*(1-(i+1)/(rings+1))} fill="none" class="sig-ring"/>`)}
+    <circle class="sig-disc" r=${r} style=${w==null?{fill:`color-mix(in oklab, var(--${col}) 28%, var(--bg))`,stroke:`color-mix(in oklab, var(--${col}) 75%, var(--bg))`}:{fill:`color-mix(in oklab, var(--${col}) ${Math.round(38+w*62)}%, var(--bg))`}} stroke-width=${w==null?1.2:0} stroke-dasharray=${unknown?'2 2.5':null}/>
+    ${Array.from({length:rings},(_,i)=>html`<circle key=${i} r=${r*(1-(i+1)/(rings+1))} fill="none" class="sig-ring" style=${{stroke:`color-mix(in oklab, var(--${col}), var(--ink) ${w==null?45:10}%)`,opacity:w==null?.6:.55}}/>`)}
   </g>`;
 }
 function tint(s,p,st,lens){
@@ -154,7 +154,7 @@ function Atlas({ui}){
       </defs>
       <g ref=${gRef} transform=${`translate(${view.x} ${view.y}) scale(${view.k})`}>
         <circle r="300" fill="url(#glow)"/>
-        <g class="pools">${poolLayers.map((src,i)=>html`<image key=${src.length+":"+src.slice(-24)} class=${"pool-img"+(i===poolLayers.length-1?" pool-in":"")} href=${src} x=${-POOL_W/2} y=${-POOL_W/2} width=${POOL_W} height=${POOL_W}/>`)}
+        <g class="pools">${poolLayers.map((src,i)=>html`<image key=${src.length+":"+src.slice(-24)} class=${"pool-img"+(i===poolLayers.length-1?" pool-in":" pool-out")} href=${src} x=${-POOL_W/2} y=${-POOL_W/2} width=${POOL_W} height=${POOL_W}/>`)}
           ${pools.map(t=>html`<circle key=${'h'+t.c.id} data-c=${t.c.id} cx=${t.cx} cy=${t.cy} r=${t.r} fill="transparent"/>`)}</g>
         ${pools.map(t=>(view.k>.85||focus===t.c.id)&&html`<text key=${'l'+t.c.id} class="pool-name" x=${t.cx} y=${t.top-6} text-anchor="middle" style=${{fill:`color-mix(in oklab, var(--${t.c.color}), var(--ink) 40%)`,opacity:focus&&focus!==t.c.id?.2:.9}}>${t.c.name}</text>`)}
         <g class="edges">${s.connections.map((c,i)=>{const a=P(c[0]),b=P(c[1]);if(!a||!b)return null;const A=byId[c[0]],B=byId[c[1]];const hi=sel&&(c[0]===sel||c[1]===sel);const off=(A&&!inFocus(A))||(B&&!inFocus(B));
