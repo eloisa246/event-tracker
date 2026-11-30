@@ -28,6 +28,7 @@ function App(){
   const [sheet,setSheet]=useState(null);
   const [toast,setToast]=useState(null);
   useEffect(()=>{try{localStorage.setItem(LS,JSON.stringify(s))}catch(e){}},[s]);
+  useEffect(()=>{document.documentElement.classList.toggle('calm',(s.prefs||{}).motion==='reduced')},[s.prefs]);
   useEffect(()=>{const f=()=>setRoute(parseHash());addEventListener('hashchange',f);return()=>removeEventListener('hashchange',f)},[]);
   useEffect(()=>{if(!toast)return;const t=setTimeout(()=>setToast(null),2800);return()=>clearTimeout(t)},[toast]);
   const go=(v,id)=>{const h=v==='person'?`person-${id}`:v;if(location.hash.slice(1)!==h)location.hash=h;setRoute(v==='person'?{v,id}:{v});const m=document.querySelector('.main');if(m)m.scrollTop=0};

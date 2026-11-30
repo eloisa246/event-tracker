@@ -1,9 +1,9 @@
 /* Layout: app shell. Phone = top bar + scroll + bottom bar with centre "+". Desktop = left rail + editorial content column; Atlas runs full-bleed. */
 :root{
-  --bg:#EEE9DF;--paper:#F7F4ED;--sunk:#E3DDD0;--ink:#15140F;--ink-2:#46423A;--ink-3:#686252;
+  --bg:#F1ECE2;--paper:#F8F4EC;--sunk:#E6DFD2;--ink:#15140F;--ink-2:#46423A;--ink-3:#686252;
   --rule:rgba(21,20,15,.18);--rule-2:rgba(21,20,15,.07);
-  --moss:#3C9A57;--ox:#8B2A2B;--peri:#7586D6;--amber:#E0A23A;--clay:#C4663B;--slate:#4F6E7C;--plum:#8A5A86;
-  --teal:#2F7F78;--indigo:#4A55A2;--ochre:#B98A1E;--rose:#C2566B;--sage:#7F9C64;--rust:#A4492A;
+  --moss:#5F8550;--ox:#8E3A30;--peri:#6F82B0;--amber:#C99545;--clay:#B86A48;--slate:#5B7380;--plum:#7A5070;
+  --teal:#4C8480;--indigo:#3E4A7E;--ochre:#B98B33;--rose:#BE7279;--sage:#8E9E75;--rust:#9A4C2E;
   --on-bright:#15140F;--on-deep:#F7F4ED;--scrim:rgba(21,20,15,.4);
   --display:"Archivo","Helvetica Neue",Arial,sans-serif;
   --serif:"Instrument Serif","Iowan Old Style",Georgia,serif;
@@ -12,12 +12,12 @@
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#12120F;--paper:#1B1A16;--sunk:#25231E;--ink:#EDE8DC;--ink-2:#C4BDAD;--ink-3:#9A9381;
   --rule:rgba(237,232,220,.2);--rule-2:rgba(237,232,220,.08);
-  --moss:#5AB673;--ox:#D46C61;--peri:#97A5EC;--amber:#EBB457;--clay:#DD875B;--slate:#8AAAB8;--plum:#C091BC;
-  --teal:#5FB3AA;--indigo:#8E98E0;--ochre:#D9AE4E;--rose:#E0879A;--sage:#A9C08F;--rust:#D5785A;
+  --moss:#8DB07B;--ox:#D27D70;--peri:#9DAFDB;--amber:#E2B871;--clay:#D9946F;--slate:#93ABB7;--plum:#BE91B2;
+  --teal:#82B8B2;--indigo:#929DD6;--ochre:#D9B163;--rose:#DE9EA5;--sage:#B6C39E;--rust:#D08566;
   --on-bright:#15140F;--on-deep:#15140F;--scrim:rgba(0,0,0,.62);color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#12120F;--paper:#1B1A16;--sunk:#25231E;--ink:#EDE8DC;--ink-2:#C4BDAD;--ink-3:#9A9381;
   --rule:rgba(237,232,220,.2);--rule-2:rgba(237,232,220,.08);
-  --moss:#5AB673;--ox:#D46C61;--peri:#97A5EC;--amber:#EBB457;--clay:#DD875B;--slate:#8AAAB8;--plum:#C091BC;
-  --teal:#5FB3AA;--indigo:#8E98E0;--ochre:#D9AE4E;--rose:#E0879A;--sage:#A9C08F;--rust:#D5785A;
+  --moss:#8DB07B;--ox:#D27D70;--peri:#9DAFDB;--amber:#E2B871;--clay:#D9946F;--slate:#93ABB7;--plum:#BE91B2;
+  --teal:#82B8B2;--indigo:#929DD6;--ochre:#D9B163;--rose:#DE9EA5;--sage:#B6C39E;--rust:#D08566;
   --on-bright:#15140F;--on-deep:#15140F;--scrim:rgba(0,0,0,.62);color-scheme:dark}

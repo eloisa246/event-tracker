@@ -25,13 +25,13 @@ function MonthDial({s}){
   const T=s.today,R=88;const items=s.ix.filter(i=>diff(T,i.date)<=30&&i.date<=T);
   const col=id=>{const p=s.people.find(x=>x.id===id);return p?cv(circleColor(s,p)):'var(--ink)'};
   return html`<svg viewBox="-120 -128 240 248" style=${{width:'100%',maxWidth:260,justifySelf:'center'}} role="img" aria-label=${`${items.length} interactions in the last 30 days, arranged by day`}>
-    <defs><filter id="grain" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency="1.4" numOctaves="2" result="t"/><feColorMatrix in="t" type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.5 -0.75"/><feComposite in2="SourceAlpha" operator="in"/></filter></defs>
+    <defs><filter id="blot" x="-60%" y="-60%" width="220%" height="220%"><feTurbulence type="fractalNoise" baseFrequency=".3" numOctaves="2" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="5" xChannelSelector="R" yChannelSelector="G" result="d"/><feGaussianBlur in="d" stdDeviation="1.4"/></filter><filter id="grain" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency="1.4" numOctaves="2" result="t"/><feColorMatrix in="t" type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.5 -0.75"/><feComposite in2="SourceAlpha" operator="in"/></filter></defs>
     ${Array.from({length:30},(_,d)=>{const a=-Math.PI/2+d/30*Math.PI*2;const L=d%7===0?10:5;return html`<line key=${d} x1=${Math.cos(a)*(R+6)} y1=${Math.sin(a)*(R+6)} x2=${Math.cos(a)*(R+6+L)} y2=${Math.sin(a)*(R+6+L)} stroke="#15140F" stroke-width="1"/>`})}
-    ${items.map((i,k)=>{const d=diff(T,i.date),a=-Math.PI/2+d/30*Math.PI*2;return i.people.map((id,j)=>{const rr=R-10-j*11;return html`<circle key=${i.id+id} cx=${Math.cos(a)*rr} cy=${Math.sin(a)*rr} r=${i.kind==='intentional'?5:3} style=${{fill:i.kind==='intentional'?'#15140F':'none',stroke:'#15140F'}} stroke-width="1"/>`})})}
-    <circle r="34" fill="#15140F"/><circle r="34" fill="#F7F4ED" filter="url(#grain)" opacity=".35"/>
-    <text y="-3" text-anchor="middle" fill="#F7F4ED" style=${{font:'800 22px var(--display)',fontStretch:'125%'}}>${items.length}</text>
-    <text y="13" text-anchor="middle" fill="#F7F4ED" style=${{font:'9px var(--mono)',letterSpacing:'.08em'}}>30 DAYS</text>
-    <text x="0" y=${-R-24} text-anchor="middle" style=${{font:'8.5px var(--mono)',letterSpacing:'.08em'}} fill="#15140F">TODAY</text>
+    ${items.map((i,k)=>{const d=diff(T,i.date),a=-Math.PI/2+d/30*Math.PI*2;return i.people.map((id,j)=>{const rr=R-10-j*11;return html`<circle key=${i.id+id} cx=${Math.cos(a)*rr} cy=${Math.sin(a)*rr} r=${i.kind==='intentional'?7:4.5} style=${{fill:col(id),opacity:i.kind==='intentional'?.85:.4}} filter="url(#blot)"/>`})})}
+    <circle r="36" fill="#F8F4EC" opacity=".7" filter="url(#blot)"/>
+    <text y="-3" text-anchor="middle" fill="#15140F" style=${{font:'400 30px var(--serif)',fontStretch:'125%'}}>${items.length}</text>
+    <text y="16" text-anchor="middle" fill="#15140F" style=${{font:'italic 12px var(--serif)'}}>moments</text>
+    <text x="0" y=${-R-14} text-anchor="middle" style=${{font:'italic 12px var(--serif)'}} fill="#15140F">today</text>
   </svg>`;
 }
 function RecItem({r,ui}){

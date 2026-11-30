@@ -142,8 +142,10 @@ function CapSheet({ui}){const {s}=ui;
     <p class="small muted">Grief, moving, burnout and starting over all change what’s possible. Lower capacity is a setting, not a failure.</p>
   <//>`}
 function DateSheet({ui}){const {s}=ui;
-  return html`<${Sheet} title=${fmt(s.today,{weekday:'long',day:'numeric',month:'long'})} kicker="Prototype control · simulated date" onClose=${()=>ui.setSheet(null)}>
-    <p class="small">Move time forward to see plans pass, birthdays arrive, momentum fade and new suggestions appear.</p>
+  return html`<${Sheet} title=${fmt(s.today,{weekday:'long',day:'numeric',month:'long'})} kicker="Settings" onClose=${()=>ui.setSheet(null)}>
+    <div class="q"><div class="lab">Motion</div><${Seg} opts=${[['full','Gentle movement'],['reduced','Still']]} v=${(s.prefs||{}).motion==='reduced'?'reduced':'full'} on=${v=>ui.upd(n=>{n.prefs={...(n.prefs||{}),motion:v}})}/><span class="small muted">“Still” stops breathing, ripples and blooms. Your device’s reduce-motion setting is always respected too.</span></div>
+    <div class="q"><div class="lab">Touch feedback</div><${Seg} opts=${[[true,'On'],[false,'Off']]} v=${(s.prefs||{}).haptics!==false} on=${v=>ui.upd(n=>{n.prefs={...(n.prefs||{}),haptics:v}})}/><span class="small muted">A faint vibration when you select, place or connect people, on devices that support it.</span></div>
+    <div style=${{borderTop:'1px solid var(--rule-2)',paddingTop:14}}><div class="lab" style=${{fontWeight:600,marginBottom:6}}>Simulated date</div><p class="small">Move time forward to see plans pass, birthdays arrive, momentum fade and new suggestions appear.</p></div>
     <div class="row"><button class="btn" onClick=${()=>ui.upd(n=>{n.today=addDays(n.today,1)})}>+1 day</button><button class="btn" onClick=${()=>ui.upd(n=>{n.today=addDays(n.today,7)})}>+1 week</button><button class="btn" onClick=${()=>ui.upd(n=>{n.today=addDays(n.today,30)})}>+1 month</button>
       ${s.today!==(s.started||T0)&&html`<button class="btn quiet" onClick=${()=>ui.upd(n=>{n.today=n.started||T0})}>Back to ${fmt(s.started||T0)}</button>`}</div>
     <div style=${{borderTop:'1px solid var(--rule)',paddingTop:14}}><p class="small muted">${s.sample?'These are fictional sample people.':'Your Atlas is saved only in this browser.'}</p>
