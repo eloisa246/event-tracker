@@ -25,11 +25,13 @@ function paintPools(groups,dark,focus){
   const c=document.createElement('canvas');c.width=c.height=Math.round(POOL_W*POOL_SCALE);const g=c.getContext('2d');
   g.scale(POOL_SCALE,POOL_SCALE);g.translate(POOL_W/2,POOL_W/2);g.globalCompositeOperation=dark?'screen':'multiply';
   const css=getComputedStyle(document.documentElement);
-  for(const {id,color,pts} of groups){const [R,G,B]=hexRgb(css.getPropertyValue('--'+color).trim()||'#888888');const a=(dark?.9:1)*(focus&&focus!==id?.18:1);
-  for(const q of pts){for(let k=0;k<7;k++){const h1=hash(q.p.id+'x'+k),h2=hash(q.p.id+'y'+k),h3=hash(q.p.id+'r'+k);
-    const x=q.x+(h1-.5)*(q.rr+30)*.5,y=q.y+(h2-.5)*(q.rr+30)*.5,rad=(q.rr+44)*(.75+h3*.5);
-    const gr=g.createRadialGradient(x,y,0,x,y,rad);gr.addColorStop(0,`rgba(${R},${G},${B},${.085*a})`);gr.addColorStop(.62,`rgba(${R},${G},${B},${.06*a})`);gr.addColorStop(.86,`rgba(${R},${G},${B},${.025*a})`);gr.addColorStop(1,`rgba(${R},${G},${B},0)`);
-    g.fillStyle=gr;g.beginPath();g.arc(x,y,rad,0,Math.PI*2);g.fill()}}}
+  for(const {id,color,pts} of groups){const [R,G,B]=hexRgb(css.getPropertyValue('--'+color).trim()||'#888888');const a=(dark?1.9:1.25)*(focus&&focus!==id?.18:1);
+  const wash=(x,y,rad,al)=>{const gr=g.createRadialGradient(x,y,0,x,y,rad);gr.addColorStop(0,`rgba(${R},${G},${B},${al*a})`);gr.addColorStop(.55,`rgba(${R},${G},${B},${al*.78*a})`);gr.addColorStop(.85,`rgba(${R},${G},${B},${al*.3*a})`);gr.addColorStop(1,`rgba(${R},${G},${B},0)`);g.fillStyle=gr;g.beginPath();g.arc(x,y,rad,0,Math.PI*2);g.fill()};
+  // one pool centred on the circle's people…
+  const cx=pts.reduce((t,q)=>t+q.x,0)/pts.length,cy=pts.reduce((t,q)=>t+q.y,0)/pts.length;
+  const reach=Math.max(...pts.map(q=>Math.hypot(q.x-cx,q.y-cy)+q.rr));wash(cx,cy,reach+60,.12);
+  // …with soft bumps where each person sits, so the edge follows the group organically
+  for(const q of pts)for(let k=0;k<2;k++){const h1=hash(q.p.id+'x'+k),h2=hash(q.p.id+'y'+k);wash(q.x+(h1-.5)*14,q.y+(h2-.5)*14,q.rr+34+k*10,.05)}}
   return c.toDataURL('image/png');
 }
 const isDark=()=>{const t=document.documentElement.getAttribute('data-theme');return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
@@ -46,7 +48,7 @@ function Sig({p,r,col,quiet,unknown}){
     ${DIMS.map((d,i)=>{const a=-Math.PI/2+i*Math.PI*2/n,v=p.dims[d.k];const cx=Math.cos(a),cy=Math.sin(a);
       return v==null?html`<circle key=${d.k} cx=${cx*(r0+3.5)} cy=${cy*(r0+3.5)} r="1.5" class="sig-dot" style=${{fill:`color-mix(in oklab, var(--${col}), var(--ink) 25%)`}}/>`
         :html`<line key=${d.k} x1=${cx*r0} y1=${cy*r0} x2=${cx*(r0+v*len)} y2=${cy*(r0+v*len)} class="sig-ray" style=${{stroke:`color-mix(in oklab, var(--${col}), var(--ink) 35%)`}}/>`})}
-    <circle class="sig-disc" r=${r} style=${w==null?{fill:`color-mix(in oklab, var(--${col}) 28%, var(--bg))`,stroke:`color-mix(in oklab, var(--${col}) 75%, var(--bg))`}:{fill:`color-mix(in oklab, var(--${col}) ${Math.round(38+w*62)}%, var(--bg))`}} stroke-width=${w==null?1.2:0} stroke-dasharray=${unknown?'2 2.5':null}/>
+    <circle class="sig-disc" r=${r} style=${w==null?{fill:`color-mix(in oklab, var(--${col}) 52%, var(--bg))`,stroke:cv(col)}:{fill:`color-mix(in oklab, var(--${col}) ${Math.round(38+w*62)}%, var(--bg))`}} stroke-width=${w==null?1.2:0} stroke-dasharray=${unknown?'2 2.5':null}/>
     ${Array.from({length:rings},(_,i)=>html`<circle key=${i} r=${r*(1-(i+1)/(rings+1))} fill="none" class="sig-ring" style=${{stroke:`color-mix(in oklab, var(--${col}), var(--ink) ${w==null?45:10}%)`,opacity:w==null?.6:.55}}/>`)}
   </g>`;
 }

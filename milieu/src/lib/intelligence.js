@@ -41,7 +41,7 @@ function stats(s,p){
   if(shared.length)factors.push([`Shared interest${shared.length>1?'s':''}: ${list(shared)}`,Math.min(shared.length,3)*.07]);
   const opp=clamp(.12+factors.reduce((t,f)=>t+f[1],0));
   const deg=s.connections.filter(c=>c[0]===p.id||c[1]===p.id).length;
-  return {ix,last,since,freq,intentShare,ownShare,alignOk,inits,me,mu,them,share,mom,checks:checks.length,conf,theirs,align,opp,factors,shared,intent60,intent30,deg,n:ix.length,quiet:((since==null&&!p.baseline)||(since==null&&p.baseline&&p.baseline.freq!=null&&p.baseline.freq<.25)||since>60||p.season==='Dormant'||p.season==='Drifting'||p.stage==='Dormant connection')};
+  return {ix,last,since,freq,intentShare,ownShare,alignOk,inits,me,mu,them,share,mom,checks:checks.length,conf,theirs,align,opp,factors,shared,intent60,intent30,deg,n:ix.length,quiet:((since==null&&p.baseline&&p.baseline.freq!=null&&p.baseline.freq<.25)||since>60||p.season==='Dormant'||p.season==='Drifting'||p.stage==='Dormant connection')};
 }
 const momWord=m=>m>.35?'Rising':m>.12?'Gathering':m<-.35?'Receding':m<-.12?'Slowing':'Steady';
 const confWord=c=>c<.35?'Tentative':c<.65?'Forming':'Settled';
