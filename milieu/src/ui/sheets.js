@@ -145,6 +145,7 @@ function DateSheet({ui}){const {s}=ui;
   return html`<${Sheet} title=${fmt(s.today,{weekday:'long',day:'numeric',month:'long'})} kicker="Settings" onClose=${()=>ui.setSheet(null)}>
     <div class="q"><div class="lab">Motion</div><${Seg} opts=${[['full','Gentle movement'],['reduced','Still']]} v=${(s.prefs||{}).motion==='reduced'?'reduced':'full'} on=${v=>ui.upd(n=>{n.prefs={...(n.prefs||{}),motion:v}})}/><span class="small muted">“Still” stops breathing, ripples and blooms. Your device’s reduce-motion setting is always respected too.</span></div>
     <div class="q"><div class="lab">Touch feedback</div><${Seg} opts=${[[true,'On'],[false,'Off']]} v=${(s.prefs||{}).haptics!==false} on=${v=>ui.upd(n=>{n.prefs={...(n.prefs||{}),haptics:v}})}/><span class="small muted">A faint vibration when you select, place or connect people, on devices that support it.</span></div>
+    <${DataSection} ui=${ui}/>
     <div style=${{borderTop:'1px solid var(--rule-2)',paddingTop:14}}><div class="lab" style=${{fontWeight:600,marginBottom:6}}>Simulated date</div><p class="small">Move time forward to see plans pass, birthdays arrive, momentum fade and new suggestions appear.</p></div>
     <div class="row"><button class="btn" onClick=${()=>ui.upd(n=>{n.today=addDays(n.today,1)})}>+1 day</button><button class="btn" onClick=${()=>ui.upd(n=>{n.today=addDays(n.today,7)})}>+1 week</button><button class="btn" onClick=${()=>ui.upd(n=>{n.today=addDays(n.today,30)})}>+1 month</button>
       ${s.today!==(s.started||T0)&&html`<button class="btn quiet" onClick=${()=>ui.upd(n=>{n.today=n.started||T0})}>Back to ${fmt(s.started||T0)}</button>`}</div>
@@ -176,3 +177,15 @@ function ConnSheet({ui,a,b}){
   <//>`;
 }
 export {ConnSheet};
+
+function DataSection({ui}){
+  const {s}=ui;const [msg,setMsg]=useState('');
+  let saved='',persist=null;try{saved=localStorage.getItem(LS+'.savedAt')||'';persist=localStorage.getItem(LS+'.persist')}catch(e){}
+  const download=()=>{const blob=new Blob([JSON.stringify(s,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`milieu-backup-${s.today||'today'}.json`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);setMsg('Backup downloaded. If nothing appeared, your browser blocked the download here.')};
+  const restore=e=>{const f=e.target.files&&e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const j=JSON.parse(r.result);if(!j||!j.people||!j.circles)throw 0;ui.upd(n=>{Object.keys(n).forEach(k=>delete n[k]);Object.assign(n,j,{v:4})});setMsg(`Restored ${j.people.length} people from ${f.name}.`)}catch(err){setMsg('That file isn’t a Milieu backup.')}};r.readAsText(f);e.target.value=''};
+  return html`<div style=${{borderTop:'1px solid var(--rule-2)',paddingTop:14,display:'flex',flexDirection:'column',gap:8}}>
+    <div class="lab" style=${{fontWeight:600}}>Your data</div>
+    <p class="small">Saved automatically on this device${saved?`, last at ${new Date(saved).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}`:''}. ${persist==='1'?'Your browser has agreed to keep it even when space runs low.':'Your browser may clear it if storage runs low or you clear site data, so keep a backup.'} Nothing is sent to any server.</p>
+    <div class="row"><button class="btn sm" onClick=${download}>Download backup</button><label class="btn sm quiet" style=${{cursor:'pointer'}}>Restore from backup<input id="restore" type="file" accept="application/json,.json" onChange=${restore} style=${{display:'none'}}/></label></div>
+    ${msg&&html`<p class="small muted" role="status">${msg}</p>`}</div>`;
+}

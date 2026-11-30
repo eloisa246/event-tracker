@@ -27,7 +27,8 @@ function App(){
   const [route,setRoute]=useState(parseHash);
   const [sheet,setSheet]=useState(null);
   const [toast,setToast]=useState(null);
-  useEffect(()=>{try{localStorage.setItem(LS,JSON.stringify(s))}catch(e){}},[s]);
+  useEffect(()=>{try{localStorage.setItem(LS,JSON.stringify(s));localStorage.setItem(LS+'.savedAt',new Date().toISOString())}catch(e){}},[s]);
+  useEffect(()=>{try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().then(ok=>{try{localStorage.setItem(LS+'.persist',ok?'1':'0')}catch(e){}})}catch(e){}},[]);
   useEffect(()=>{document.documentElement.classList.toggle('calm',(s.prefs||{}).motion==='reduced')},[s.prefs]);
   useEffect(()=>{const f=()=>setRoute(parseHash());addEventListener('hashchange',f);return()=>removeEventListener('hashchange',f)},[]);
   useEffect(()=>{if(!toast)return;const t=setTimeout(()=>setToast(null),2800);return()=>clearTimeout(t)},[toast]);
