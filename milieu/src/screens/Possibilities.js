@@ -3,7 +3,6 @@ import {html} from '../lib/html.js';
 import {clamp,first} from '../lib/helpers.js';
 import {architecture,possibilities} from '../lib/intelligence.js';
 import {cv} from '../lib/vocab.js';
-import {People} from '../screens/People.js';
 
 function Venn({s,circles}){const cs=[...new Set(circles)].slice(0,3);const col=id=>{const c=s.circles.find(x=>x.id===id);return c?cv(c.color):'var(--ink-3)'};
   return html`<svg viewBox="0 0 140 100" style=${{width:'100%',maxWidth:140}} aria-hidden="true">${cs.map((c,i)=>html`<circle key=${i} cx=${cs.length===1?70:44+i*(52/(cs.length-1||1))} cy=${50} r=${cs.length===1?40:34} style=${{fill:col(c),mixBlendMode:'multiply'}} opacity=".85"/>`)}${cs.length>1&&html`<circle cx="70" cy="50" r="4" style=${{fill:'var(--ink)'}}/>`}</svg>`}

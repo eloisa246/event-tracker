@@ -1,9 +1,8 @@
 import React,{useState,useEffect,useMemo,useRef} from 'react';
 import {html} from '../lib/html.js';
 import {addDays,ago,avg,cap,clamp,diff,first,fmt,hash,list,nextBday,pr,relDay,words} from '../lib/helpers.js';
-import {P} from '../lib/seed.js';
 import {GATHER,STAGES,TRAJ_L,USER} from '../lib/vocab.js';
-import {People} from '../screens/People.js';
+import {HOLD,FREQ,FREQ_N,FREQ_L,DIST_L,FAMILY_T} from '../lib/vocab.js';
 
 function stats(s,p){
   const T=s.today;
@@ -42,7 +41,7 @@ function stats(s,p){
   if(shared.length)factors.push([`Shared interest${shared.length>1?'s':''}: ${list(shared)}`,Math.min(shared.length,3)*.07]);
   const opp=clamp(.12+factors.reduce((t,f)=>t+f[1],0));
   const deg=s.connections.filter(c=>c[0]===p.id||c[1]===p.id).length;
-  return {ix,last,since,freq,intentShare,ownShare,alignOk,inits,me,mu,them,share,mom,checks:checks.length,conf,theirs,align,opp,factors,shared,intent60,intent30,deg,n:ix.length,quiet:((since==null&&!p.baseline)||(since==null&&p.baseline&&p.baseline.freq!=null&&p.baseline.freq<.25)||since>60||p.season==='Resting'||p.season==='Receding'||p.stage==='Dormant connection')};
+  return {ix,last,since,freq,intentShare,ownShare,alignOk,inits,me,mu,them,share,mom,checks:checks.length,conf,theirs,align,opp,factors,shared,intent60,intent30,deg,n:ix.length,quiet:((since==null&&!p.baseline)||(since==null&&p.baseline&&p.baseline.freq!=null&&p.baseline.freq<.25)||since>60||p.season==='Dormant'||p.season==='Drifting'||p.stage==='Dormant connection')};
 }
 const momWord=m=>m>.35?'Rising':m>.12?'Gathering':m<-.35?'Receding':m<-.12?'Slowing':'Steady';
 const confWord=c=>c<.35?'Tentative':c<.65?'Forming':'Settled';
@@ -73,39 +72,55 @@ function recommendations(s,ST){
   const T=s.today,out=[],byId=Object.fromEntries(s.people.map(p=>[p.id,p]));
   for(const p of s.people){
     const st=ST[p.id],f=first(p),P=pr(p);
-    const tr=p.traj; if(['letgo','space','boundaries'].includes(tr))continue; // your boundaries override every suggestion
+    const tr=p.traj; if((p.intents||[tr]).some(t=>HOLD.has(t)))continue; // your boundaries override every suggestion
     const bd=nextBday(p,T);
     if(bd!=null&&bd<=10){const g=p.archive.gifts[0];out.push({id:`bd-${p.id}-${T.slice(0,4)}`,kind:'date',pid:p.id,w:bd<=3?9:6,
       title:bd===0?`It’s ${f}’s birthday today.`:`${f}’s birthday is ${bd===1?'tomorrow':relDay(addDays(T,bd),T).startsWith('T')?'in '+bd+' days':(bd<7?'on '+fmt(addDays(T,bd),{weekday:'long'}):'in '+bd+' days')}.`,
       body:g?`From your archive: “${g}”`:'Nothing in your gift notes yet.',why:[`Birthday saved as ${fmt(`2000-${p.bday}`,{day:'numeric',month:'long'})}.`],
       act:{t:'plan',title:`${f}’s birthday`,type:'reminder',date:addDays(T,Math.max(0,bd-1)),people:[p.id]},label:'Set a reminder'})}
     const last3=st.inits.slice(0,3);
-    if(last3.length===3&&last3.every(i=>i.init==='them')&&!['space','boundaries'].includes(tr))
+    if(last3.length===3&&last3.every(i=>i.init==='them')&&!HOLD.has(tr))
       out.push({id:`rc-${p.id}-${last3[0].id}`,kind:'reciprocate',pid:p.id,w:7,title:`${f} started your last three plans.`,body:`This could be a good moment to suggest the next one yourself.`,why:last3.map(i=>`${fmt(i.date)} · ${i.what}, ${f}’s idea`),act:{t:'plan',title:`Something with ${f}`,type:'plan',people:[p.id]},label:'Suggest a plan'});
     if(st.inits.length>=4&&st.share>=.8&&(p.dims.recip??.5)<.55)
       out.push({id:`sp-${p.id}-${st.inits[0].id}`,kind:'space',pid:p.id,w:6,title:`You’ve started ${st.me} of the last ${st.inits.length} plans with ${f}.`,body:`Consider leaving some room for ${P.o} to reach out. People show interest at different speeds, so this isn’t a verdict on anything.`,why:[`Initiative: ${st.me} you, ${st.them} ${f}`,`Reciprocity reads ${(p.dims.recip??.5)<.4?'low':'mixed'} from your check-ins`],act:{t:'space'},label:'Leave some space'});
-    if(p.context==='contextual'&&st.mom>.15&&['outside','closer','integrate','romance'].includes(tr))
+    if(p.context==='contextual'&&st.mom>.15&&(p.intents||[tr]).some(t=>['outside','closer','integrate','time'].includes(t)))
       out.push({id:`mo-${p.id}-${T.slice(0,7)}`,kind:'momentum',pid:p.id,w:8,title:`There’s momentum with ${f}.`,body:`Consider inviting ${P.o} to something outside ${ctxName(s,p)}.`,why:[`Momentum: ${momWord(st.mom).toLowerCase()}, ${st.ix.filter(i=>diff(T,i.date)<=30).length} meetings this month`,`Every meeting so far has happened at ${ctxName(s,p)}`,`Your goal: ${TRAJ_L[tr].toLowerCase()}`],act:{t:'plan',title:`Something with ${f} outside ${ctxName(s,p)}`,type:'plan',people:[p.id]},label:'Plan something'});
+    {const rh=p.rhythm||{},ints=p.intents||[tr];const fi=FREQ.findIndex(f=>f[0]===rh.freq),di=FREQ.findIndex(f=>f[0]===rh.desired);
+     if(fi>=0&&di>=0&&di<fi)out.push({id:`rh-${p.id}-${T.slice(0,7)}`,kind:'rhythm',pid:p.id,w:6,title:`You’d like to be in touch with ${f} ${FREQ_L[rh.desired].toLowerCase()}. Lately it’s ${FREQ_L[rh.freq].toLowerCase()}.`,
+       body:['far','abroad','region'].includes(rh.distance)?`With the distance, a standing call might hold more than waiting for a visit.`:`One small recurring plan closes that gap more easily than waiting for the right moment.`,
+       why:[`Actual rhythm: ${FREQ_L[rh.freq]}`,`Desired rhythm: ${FREQ_L[rh.desired]}`,rh.distance?`Distance: ${DIST_L[rh.distance]}`:'Distance not noted'],act:{t:'plan',title:`A regular time with ${f}`,type:'plan',people:[p.id]},label:'Plan something'});
+     if(['live','daily','several'].includes(rh.freq)&&['passing','none'].includes(rh.planned)&&ints.some(t=>['time','closer','outside'].includes(t)))
+       out.push({id:`pp-${p.id}-${T.slice(0,7)}`,kind:'momentum',pid:p.id,w:7,title:`You see ${f} often, but rarely on purpose.`,body:`Time you choose together tends to count for more than time you happen to share. Consider one plan that isn’t about ${rh.freq==='live'?'the house':'the usual setting'}.`,
+         why:[`Contact: ${FREQ_L[rh.freq].toLowerCase()}`,`Planned time: ${rh.planned==='none'?'almost never':'mostly in passing'}`,`Your intention: ${ints.map(t=>TRAJ_L[t]).filter(Boolean).join(', ').toLowerCase()}`],act:{t:'plan',title:`Something with ${f}, on purpose`,type:'plan',people:[p.id]},label:'Plan something'});
+     if(ints.includes('repair'))out.push({id:`rp-${p.id}-${T.slice(0,7)}`,kind:'repair',pid:p.id,w:4,title:`Rebuilding trust with ${f} happens in small, reliable steps.`,body:`Keep one modest promise, and let that be enough for now.`,why:[`Your intention: repair or rebuild trust`],act:{t:'ack'},label:'Noted'});}
     if(p.close>=.75&&st.since!=null&&st.since>=28){
-      if(p.season==='Steady'&&p.city!==USER.city)out.push({id:`st-${p.id}-${T.slice(0,7)}`,kind:'steady',pid:p.id,w:3,title:`It’s been ${Math.round(st.since/7)} weeks since you and ${f} spoke.`,body:'The friendship has looked steady through quieter stretches before. No action needed.',why:[`Known ${Math.round(diff(T,p.met.when)/365)} years`,`Season: steady`,`Last time: ${st.last.what.toLowerCase()}, ${ago(st.since)}`],act:{t:'ack'},label:'Good to know'});
+      if(p.season==='Stable'&&(['far','abroad','region'].includes(p.rhythm&&p.rhythm.distance)||p.city!==USER.city))out.push({id:`st-${p.id}-${T.slice(0,7)}`,kind:'steady',pid:p.id,w:3,title:`It’s been ${Math.round(st.since/7)} weeks since you and ${f} spoke.`,body:'The friendship has looked steady through quieter stretches before. No action needed.',why:[`Known ${Math.round(diff(T,p.met.when)/365)} years`,`Season: steady`,`Last time: ${st.last.what.toLowerCase()}, ${ago(st.since)}`],act:{t:'ack'},label:'Good to know'});
       else out.push({id:`iq-${p.id}-${T.slice(0,7)}`,kind:'reconnect',pid:p.id,w:7,title:`You haven’t connected with ${f} in ${Math.round(st.since/7)} weeks.`,body:`${f} is in your inner circle. A short message is enough.`,why:[`Closeness: inner circle`,`Last time: ${ago(st.since)}`],act:{t:'log',people:[p.id],what:'Texts',kind:'intentional',init:'me'},label:'Log a message'});
     }
     if(tr==='reconnect'&&st.since!=null&&st.since>45){const hook=p.interests.find(t=>USER.interests.includes(t));
       out.push({id:`re-${p.id}-${T.slice(0,7)}`,kind:'reconnect',pid:p.id,w:6,title:`You said you’d like to reconnect with ${f}.`,body:`It’s been ${ago(st.since).replace(' ago','')}. ${st.last&&st.last.note?`Last time, “${st.last.note}”`:hook?`You both care about ${hook}.`:''}`,why:[`Your goal: reconnect`,`Season: ${p.season.toLowerCase()}`],act:{t:'log',people:[p.id],what:'Phone call',kind:'intentional',init:'me'},label:'Log a call'})}
   }
-  for(const pl of s.plans){const d=diff(pl.date,T);if(pl.type==='milestone'&&d>=0&&d<=2&&pl.people.length){const p=byId[pl.people[0]];if(!p||['letgo','space','boundaries'].includes(p.traj))continue;
+  for(const pl of s.plans){const d=diff(pl.date,T);if(pl.type==='milestone'&&d>=0&&d<=2&&pl.people.length){const p=byId[pl.people[0]];if(!p||(p.intents||[p.traj]).some(t=>HOLD.has(t)))continue;
     out.push({id:`ms-${pl.id}`,kind:'moment',pid:p.id,w:10,title:`${pl.title}, ${d===0?'today':d===1?'tomorrow':'in two days'}.`,body:`Send ${pr(p).o} a little encouragement.`,why:[`From your plans: ${pl.title}`],act:{t:'log',people:pl.people,what:'Texts',kind:'intentional',init:'me'},label:'Log a message'})}}
   const PO=possibilities(s,ST).slice(0,1);
   for(const x of PO)out.push({id:`po-${x.id}`,kind:'intro',pid:x.people[0],w:5,title:x.title,body:x.body,why:x.why,act:{t:'plan',title:x.plan,type:'plan',people:x.people},label:'Make it a plan'});
-  const MW={expansion:{intro:1.6,momentum:1.4,reciprocate:1.1,reconnect:.6,steady:.5},cultivation:{momentum:1.4,reciprocate:1.3,intro:1.1,reconnect:.9,steady:.6},maintenance:{reconnect:1.5,date:1.2,steady:1.1,momentum:.7,intro:.5},restoration:{date:1,moment:.9,steady:1,space:1},solitude:{date:1,steady:1}};
+  const MW={expansion:{rhythm:1,repair:.5,intro:1.6,momentum:1.4,reciprocate:1.1,reconnect:.6,steady:.5},cultivation:{momentum:1.4,reciprocate:1.3,intro:1.1,reconnect:.9,steady:.6},maintenance:{reconnect:1.5,date:1.2,steady:1.1,momentum:.7,intro:.5},restoration:{date:1,moment:.9,steady:1,space:1,repair:.6},solitude:{date:1,steady:1}};
   const mw=MW[s.capacity];const strict=['restoration','solitude'].includes(s.capacity);
   return out.filter(r=>!s.recs.dismissed[r.id]&&!(s.recs.snoozed[r.id]&&s.recs.snoozed[r.id]>T))
-    .map(r=>({...r,score:r.w*(mw[r.kind]??(strict?0:1))})).filter(r=>r.score>0).sort((a,b)=>b.score-a.score);
+    .map(r=>({...r,score:r.w*(mw[r.kind]??(strict?0:1))*landscapeWeight(s,r.kind)})).filter(r=>r.score>0).sort((a,b)=>b.score-a.score);
 }
-const KIND={date:['A date','amber'],moment:['A moment','amber'],reciprocate:['Reciprocity','peri'],space:['Space','slate'],momentum:['Momentum','moss'],reconnect:['Reconnect','ox'],steady:['Steady','moss'],intro:['Possibility','plum']};
+const KIND={rhythm:['Rhythm','teal'],repair:['Repair','rose'],date:['A date','amber'],moment:['A moment','amber'],reciprocate:['Reciprocity','peri'],space:['Space','slate'],momentum:['Momentum','moss'],reconnect:['Reconnect','ox'],steady:['Steady','moss'],intro:['Possibility','plum']};
 
+function landscapeWeight(s,kind){const L=s.landscape;if(!L)return 1;const pr=L.priorities||[],m=L.missing||[];let w=1;
+  if(pr.includes('deepen')&&['momentum','reciprocate','rhythm'].includes(kind))w*=1.3;
+  if(pr.includes('new')&&kind==='intro')w*=1.5;
+  if(pr.includes('maintain')&&['reconnect','steady','date','rhythm'].includes(kind))w*=1.3;
+  if(pr.includes('community')&&kind==='intro')w*=1.4;
+  if(m.includes('nearby')&&kind==='momentum')w*=1.2;
+  if(L.energy==='low'&&!['date','steady','moment'].includes(kind))w*=.6;
+  return w}
 function possibilities(s,ST){
-  const out=[],live=s.people.filter(p=>!['letgo','space','boundaries'].includes(p.traj)&&p.stage!=='Dormant connection');
+  const out=[],live=s.people.filter(p=>!(p.intents||[p.traj]).some(t=>HOLD.has(t))&&p.stage!=='Dormant connection');
   const cname=id=>(s.circles.find(c=>c.id===id)||{}).name||'Unsorted';
   const pc=p=>p.circles[0]?cname(p.circles[0]):'people you’ve just met';
   const connected=(a,b)=>s.connections.some(c=>(c[0]===a&&c[1]===b)||(c[0]===b&&c[1]===a));

@@ -1,6 +1,6 @@
 import React,{useState,useEffect,useMemo,useRef} from 'react';
 import {html} from '../lib/html.js';
-import {STAGES} from '../lib/vocab.js';
+import {STAGES,SEASONS} from '../lib/vocab.js';
 import {ago,clamp} from '../lib/helpers.js';
 import {momWord} from '../lib/intelligence.js';
 import {TRAJ_L,cv} from '../lib/vocab.js';
@@ -17,7 +17,7 @@ function People({ui}){
     <div style=${{display:'flex',flexDirection:'column',gap:10}}>
       <input id="search" type="search" placeholder="Search names, interests, circles, stages, cities" value=${q} onChange=${e=>setQ(e.target.value)} aria-label="Search people"/>
       <div class="scrollx">${s.circles.map(x=>html`<button key=${x.id} class="chip sm" aria-pressed=${c===x.id} onClick=${()=>setC(c===x.id?null:x.id)}><span class="dot" style=${{background:cv(x.color)}}></span>${x.name}</button>`)}</div>
-      <div class="scrollx">${['Emerging','Flourishing','Steady','Resting','Receding',...STAGES].map(x=>html`<button key=${x} class="chip sm" aria-pressed=${st===x} onClick=${()=>setSt(st===x?null:x)}>${x}</button>`)}</div>
+      <div class="scrollx">${[...Object.keys(SEASONS),...STAGES].map(x=>html`<button key=${x} class="chip sm" aria-pressed=${st===x} onClick=${()=>setSt(st===x?null:x)}>${x}</button>`)}</div>
       <div class="row"><span class="mono-s muted">Sort</span><${Seg} opts=${[['close','Closeness'],['recent','Last contact'],['momentum','Momentum'],['name','Name']]} v=${sort} on=${setSort}/></div>
     </div>
     <div class="rows" style=${{borderTop:'2px solid var(--ink)'}}>

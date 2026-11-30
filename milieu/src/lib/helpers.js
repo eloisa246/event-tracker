@@ -1,6 +1,5 @@
 import React,{useState,useEffect,useMemo,useRef} from 'react';
 import {html} from '../lib/html.js';
-import {Today} from '../screens/Today.js';
 
 const T0='2026-11-29', DAY=864e5;
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));

@@ -1,13 +1,13 @@
 import React,{useState,useEffect,useMemo,useRef} from 'react';
 import {html} from '../lib/html.js';
+import {observations} from '../lib/observe.js';
 import {addDays,cap,diff,first,fmt,list,nextBday,relDay,words} from '../lib/helpers.js';
 import {KIND} from '../lib/intelligence.js';
 import {CAPS,cv} from '../lib/vocab.js';
-import {Atlas} from '../screens/Atlas.js';
-import {Plans} from '../screens/Plans.js';
 import {circleColor} from '../ui/atoms.js';
 
 function briefing(s,ST){
+  if(s.ix.filter(i=>i.date<=s.today).length<4){const o=observations(s);if(o.length)return o.slice(0,2).map(x=>x.text).join(' ')}
   if(s.ix.filter(i=>i.date<=s.today).length<4)return `Your Atlas holds ${s.people.length} ${s.people.length===1?'person':'people'} across ${s.circles.length} circle${s.circles.length===1?'':'s'}. Log a moment or two after time with people and Milieu will start to notice patterns. Nothing is expected of you today.`;
   const T=s.today,recent=s.people.filter(p=>diff(T,p.met.when)<=100);
   const byC={};recent.forEach(p=>(p.circles.length?p.circles:['_']).forEach(c=>byC[c]=(byC[c]||0)+1));

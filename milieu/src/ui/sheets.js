@@ -1,13 +1,13 @@
 import React,{useState,useEffect,useMemo,useRef} from 'react';
 import {html} from '../lib/html.js';
+import {ConnFields,Chips,connStrength,connKey} from './fields.js';
+import {REL_TYPES,FAMILY_T,CONN_S} from '../lib/vocab.js';
 import {LS} from '../App.js';
 import {T0,addDays,ago,avg,first,fmt,relDay,toD} from '../lib/helpers.js';
 import {momWord,stageSuggest} from '../lib/intelligence.js';
 import {P,seed} from '../lib/seed.js';
 import {CAPS,DIML,INCIDENTAL,STAGES,TRAJ,TYPES,USER,WHATS,cv} from '../lib/vocab.js';
-import {Atlas} from '../screens/Atlas.js';
 import {ARCH} from '../screens/Profile.js';
-import {Today} from '../screens/Today.js';
 import {Glyph,Seg,Sheet,circleColor} from '../ui/atoms.js';
 
 function Menu({ui}){const c=()=>ui.setSheet(null);
@@ -116,7 +116,7 @@ function PlanSheet({ui,pre}){
   <//>`;
 }
 function PersonSheet({ui}){
-  const {s}=ui,T=s.today;const [d,setD]=useState({name:'',pron:'',how:'',when:T,circles:[],stage:'New acquaintance',traj:'natural',interests:'',close:.25,city:USER.city,bday:'',type:'friend'});
+  const {s}=ui,T=s.today;const [d,setD]=useState({name:'',pron:'',how:'',when:T,circles:[],stage:'New acquaintance',traj:'natural',interests:'',close:.25,city:USER.city,bday:'',type:'friend',types:[]});
   const S=(k,v)=>setD({...d,[k]:v});
   return html`<${Sheet} title="Add a person" onClose=${()=>ui.setSheet(null)}>
     <div class="form"><div class="field"><label for="np-n">Name</label><input id="np-n" type="text" value=${d.name} onChange=${e=>S('name',e.target.value)}/></div>
@@ -125,12 +125,13 @@ function PersonSheet({ui}){
       <div class="field"><label for="np-w">When</label><input id="np-w" type="date" value=${d.when} max=${T} onChange=${e=>S('when',e.target.value)}/></div>
       <div class="field"><label for="np-c">City</label><input id="np-c" type="text" value=${d.city} onChange=${e=>S('city',e.target.value)}/></div>
       <div class="field"><label for="np-i">Interests</label><input id="np-i" type="text" placeholder="film, cycling" value=${d.interests} onChange=${e=>S('interests',e.target.value)}/></div>
-      <div class="field"><label for="np-t">Kind</label><select id="np-t" value=${d.type} onChange=${e=>S('type',e.target.value)}>${Object.entries(TYPES).map(([k,l])=>html`<option key=${k} value=${k}>${l}</option>`)}</select></div>
+      
       <div class="field"><label for="np-s">Stage</label><select id="np-s" value=${d.stage} onChange=${e=>S('stage',e.target.value)}>${STAGES.map(t=>html`<option key=${t}>${t}</option>`)}</select></div>
       <div class="field"><label for="np-tr">What you’d like</label><select id="np-tr" value=${d.traj} onChange=${e=>S('traj',e.target.value)}>${TRAJ.map(t=>html`<option key=${t[0]} value=${t[0]}>${t[1]}</option>`)}</select></div></div>
+    <div class="field"><label>Relationship · choose any that fit</label><${Chips} label="Relationship types" opts=${REL_TYPES} v=${d.types} on=${v=>S('types',v)}/></div>
     <div class="field"><label>Circles</label><div class="row">${s.circles.map(c=>html`<button key=${c.id} class="chip sm" aria-pressed=${d.circles.includes(c.id)} onClick=${()=>S('circles',d.circles.includes(c.id)?d.circles.filter(x=>x!==c.id):[...d.circles,c.id])}><span class="dot" style=${{background:cv(c.color)}}></span>${c.name}</button>`)}</div></div>
     <div class="field"><label for="np-cl">How close do you feel, for now?</label><input id="np-cl" type="range" min=".05" max="1" step=".01" value=${d.close} onChange=${e=>S('close',+e.target.value)}/><span class="small muted">${d.close<.3?'At the edge of your world':d.close<.55?'Familiar':d.close<.8?'Close':'Inner circle'}</span></div>
-    <div class="row" style=${{justifyContent:'flex-end'}}><button class="btn" disabled=${!d.name.trim()} onClick=${()=>{let nid;ui.upd(n=>{nid='p'+(n.nextId++);const p=P(nid,d.name.trim(),d.pron.trim()||'they/them',d.circles,d.stage,'Emerging',d.traj,d.close,null,.3,d.how.trim()||'Not noted yet',d.when,d.city.trim()||USER.city,d.interests.split(',').map(t=>t.trim().toLowerCase()).filter(Boolean),[null,null,null,null,null,null,null,null],.5,'contextual','',{type:d.type});n.people.push(p);n.changes.unshift({date:n.today,text:`${p.name} joined your Atlas.`})});ui.setSheet(null);setTimeout(()=>ui.go('person',nid),0);ui.setToast(`${d.name.trim()} is in your Atlas.`)}}>Add to Atlas</button></div>
+    <div class="row" style=${{justifyContent:'flex-end'}}><button class="btn" disabled=${!d.name.trim()} onClick=${()=>{let nid;ui.upd(n=>{nid='p'+(n.nextId++);const p=P(nid,d.name.trim(),d.pron.trim()||'they/them',d.circles,d.stage,'Emerging',d.traj,d.close,null,.3,d.how.trim()||'Not noted yet',d.when,d.city.trim()||USER.city,d.interests.split(',').map(t=>t.trim().toLowerCase()).filter(Boolean),[null,null,null,null,null,null,null,null,null],.5,'contextual','',{types:d.types.length?d.types:['acquaintance'],type:d.types.some(t=>FAMILY_T.has(t))?'family':'friend'});n.people.push(p);n.changes.unshift({date:n.today,text:`${p.name} joined your Atlas.`})});ui.setSheet(null);setTimeout(()=>ui.go('person',nid),0);ui.setToast(`${d.name.trim()} is in your Atlas.`)}}>Add to Atlas</button></div>
   <//>`;
 }
 function CapSheet({ui}){const {s}=ui;
@@ -146,16 +147,30 @@ function DateSheet({ui}){const {s}=ui;
     <div class="row"><button class="btn" onClick=${()=>ui.upd(n=>{n.today=addDays(n.today,1)})}>+1 day</button><button class="btn" onClick=${()=>ui.upd(n=>{n.today=addDays(n.today,7)})}>+1 week</button><button class="btn" onClick=${()=>ui.upd(n=>{n.today=addDays(n.today,30)})}>+1 month</button>
       ${s.today!==(s.started||T0)&&html`<button class="btn quiet" onClick=${()=>ui.upd(n=>{n.today=n.started||T0})}>Back to ${fmt(s.started||T0)}</button>`}</div>
     <div style=${{borderTop:'1px solid var(--rule)',paddingTop:14}}><p class="small muted">${s.sample?'These are fictional sample people.':'Your Atlas is saved only in this browser.'}</p>
-      <div class="row" style=${{marginTop:6}}><button class="link small" onClick=${()=>{ui.upd(n=>{Object.keys(n).forEach(k=>delete n[k]);Object.assign(n,{v:3,onboarded:false})});ui.setSheet(null)}}>Start over with my own people</button>
-      <button class="link small" onClick=${()=>{ui.upd(n=>{Object.assign(n,seed(),{v:3,onboarded:true,sample:true})});ui.setSheet(null);ui.setToast('Sample people loaded.')}}>Load sample people</button></div></div>
+      <div class="row" style=${{marginTop:6}}><button class="link small" onClick=${()=>{ui.upd(n=>{Object.keys(n).forEach(k=>delete n[k]);Object.assign(n,{v:4,onboarded:false})});ui.setSheet(null)}}>Start over with my own people</button>
+      <button class="link small" onClick=${()=>{ui.upd(n=>{Object.assign(n,seed(),{v:4,onboarded:true,sample:true})});ui.setSheet(null);ui.setToast('Sample people loaded.')}}>Load sample people</button></div></div>
   <//>`}
 function NotRight({ui,r}){const p=ui.byId[r.pid];const f=p?first(p):'them';
-  const opts=[['space',`We’re taking space`],['elsewhere','We’re in touch in ways Milieu doesn’t see'],['priority','Not a priority right now'],['wrong','This reading of the relationship is off']];
+  const opts=[['space',`We’re giving each other distance`],['elsewhere','We’re in touch in ways Milieu doesn’t see'],['priority','Not a priority right now'],['wrong','This reading of the relationship is off']];
   return html`<${Sheet} title="Not right?" kicker=${r.title} onClose=${()=>ui.setSheet(null)}>
     <p class="small">Tell Milieu why, and it will adjust rather than ask again.</p>
-    <div class="menu">${opts.map(([k,l])=>html`<button key=${k} onClick=${()=>{ui.upd(n=>{n.recs.dismissed[r.id]=1;n.recs.feedback[r.id]=k;const x=p&&n.people.find(q=>q.id===p.id);if(x){if(k==='space'){x.traj='space';x.season='Resting'}if(k==='elsewhere')x.season='Steady';if(k==='priority'){Object.keys(n.recs.snoozed);}}});ui.setSheet(null);
-      ui.setToast(k==='space'?`${f}’s goal is now “Take space”.`:k==='elsewhere'?`Marked steady. Milieu won’t count silence against it.`:k==='wrong'?'Dismissed. You can correct the read on their profile.':'Dismissed.');if(k==='wrong'&&p)ui.go('person',p.id)}}><span><b style=${{fontSize:17}}>${l}</b></span><span class="mono-s">→</span></button>`)}</div>
+    <div class="menu">${opts.map(([k,l])=>html`<button key=${k} onClick=${()=>{ui.upd(n=>{n.recs.dismissed[r.id]=1;n.recs.feedback[r.id]=k;const x=p&&n.people.find(q=>q.id===p.id);if(x){if(k==='space'){x.traj='distance';x.intents=['distance'];x.season='Drifting'}if(k==='elsewhere')x.season='Stable';if(k==='priority'){Object.keys(n.recs.snoozed);}}});ui.setSheet(null);
+      ui.setToast(k==='space'?`Noted. Milieu will allow distance with ${f}, without reminders.`:k==='elsewhere'?`Marked steady. Milieu won’t count silence against it.`:k==='wrong'?'Dismissed. You can correct the read on their profile.':'Dismissed.');if(k==='wrong'&&p)ui.go('person',p.id)}}><span><b style=${{fontSize:17}}>${l}</b></span><span class="mono-s">→</span></button>`)}</div>
   <//>`}
 
 
 export {Menu,QS,QDIM,pickQs,LogSheet,Result,PlanSheet,PersonSheet,CapSheet,DateSheet,NotRight};
+
+function ConnSheet({ui,a,b}){
+  const {s,byId}=ui;const A=byId[a],B=byId[b];
+  const ex=s.connections.find(c=>(c[0]===a&&c[1]===b)||(c[0]===b&&c[1]===a));
+  const [v,setV]=useState(ex?{s:(ex[3]&&ex[3].s)||connKey(ex[2]),type:ex[3]&&ex[3].type,mode:ex[3]&&ex[3].mode}:{s:null,type:null,mode:null});
+  if(!A||!B)return null;
+  const save=()=>{ui.upd(n=>{n.connections=n.connections.filter(c=>!((c[0]===a&&c[1]===b)||(c[0]===b&&c[1]===a)));n.connections.push([a,b,connStrength(v.s||'unknown'),{s:v.s||'unknown',type:v.type||null,mode:v.mode||null}])});ui.setSheet(null);ui.setToast(`Saved how ${first(A)} and ${first(B)} know each other.`)};
+  return html`<${Sheet} title=${`${first(A)} & ${first(B)}`} kicker=${ex?'Edit connection':'New connection'} onClose=${()=>ui.setSheet(null)}>
+    <${ConnFields} value=${v} onChange=${setV}/>
+    <div class="row" style=${{justifyContent:'space-between'}}>${ex?html`<button class="link small muted" onClick=${()=>{ui.upd(n=>{n.connections=n.connections.filter(c=>c!==n.connections.find(c=>(c[0]===a&&c[1]===b)||(c[0]===b&&c[1]===a)))});ui.setSheet(null);ui.setToast('Connection removed.')}}>Remove connection</button>`:html`<span></span>`}
+      <button class="btn" onClick=${save}>Save</button></div>
+  <//>`;
+}
+export {ConnSheet};

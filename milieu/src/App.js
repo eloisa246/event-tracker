@@ -6,6 +6,7 @@ import {applyLog} from './lib/logging.js';
 import {seed} from './lib/seed.js';
 import {CAPS,USER} from './lib/vocab.js';
 import {Onboarding} from './screens/Onboarding.js';
+import {ConnSheet} from './ui/sheets.js';
 import {Atlas} from './screens/Atlas.js';
 import {People} from './screens/People.js';
 import {Plans} from './screens/Plans.js';
@@ -16,8 +17,8 @@ import {Ic} from './ui/atoms.js';
 import {CapSheet,DateSheet,LogSheet,Menu,NotRight,PersonSheet,PlanSheet,Result} from './ui/sheets.js';
 
 const LS='milieu.v2';
-const BLANK={v:3,onboarded:false};
-function loadState(){try{const r=localStorage.getItem(LS);if(r){const j=JSON.parse(r);if(j&&j.v===3)return j}}catch(e){}return BLANK}
+const BLANK={v:4,onboarded:false};
+function loadState(){try{const r=localStorage.getItem(LS);if(r){const j=JSON.parse(r);if(j&&j.v===4)return j}}catch(e){}return BLANK}
 function parseHash(){const h=(location.hash||'').slice(1);if(h.startsWith('person-'))return {v:'person',id:h.slice(7)};return {v:['today','atlas','people','possibilities','plans'].includes(h)?h:'today'}}
 
 function App(){
@@ -77,6 +78,7 @@ function App(){
     ${sheet&&sheet.t==='person'&&html`<${PersonSheet} ui=${ui}/>`}
     ${sheet&&sheet.t==='cap'&&html`<${CapSheet} ui=${ui}/>`}
     ${sheet&&sheet.t==='date'&&html`<${DateSheet} ui=${ui}/>`}
+    ${sheet&&sheet.t==='conn'&&html`<${ConnSheet} ui=${ui} a=${sheet.a} b=${sheet.b}/>`}
     ${sheet&&sheet.t==='why'&&html`<${NotRight} ui=${ui} r=${sheet.r}/>`}
     ${toast&&html`<div class="toast" role="status">${toast}</div>`}
   </div>`;

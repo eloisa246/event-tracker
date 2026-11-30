@@ -22,11 +22,11 @@ function applyLog(n,e){
       if(has('more')&&f.more!==0){const from=p.desire;p.desire=r2(clamp(p.desire+f.more*.07));ch.push({k:'desire',from,to:p.desire,why:f.more>0?'You’d like more time together.':'You’d like a little less.'})}
       // closeness follows the felt qualities, slowly, unless you placed this person by hand
       const felt=['warmth','intimacy','safety','valid'].map(k=>p.dims[k]).filter(v=>v!=null);
-      if(felt.length>=2&&!p.manual.close){const target=avg(felt)*.9+.05,from=p.close;const to=r2(clamp(from+(target-from)*W*.4,.05,1));
-        if(Math.abs(to-from)>=.01){p.close=to;ch.push({k:'close',text:'Closeness in your Atlas',from,to,why:'Follows how this relationship feels across check-ins, a little at a time.'})}}
+      if(felt.length>=2&&!p.manual.close){const target=avg(felt)*.9+.05,from=typeof p.close==='number'?p.close:null;const to=r2(clamp(from==null?target:from+(target-from)*W*.4,.05,1));
+        if(from==null||Math.abs(to-from)>=.01){p.close=to;ch.push({k:'close',text:'Closeness in your Atlas',from,to,why:'Follows how this relationship feels across check-ins, a little at a time.'})}}
     }
     if(e.kind==='intentional'&&e.setting==='own'&&p.context==='contextual'){p.context='mixed';ch.push({k:'context',text:'Now exists partly outside its original context',why:'You met somewhere other than your usual shared place.'})}
-    if(e.kind==='intentional'&&['Resting','Receding'].includes(p.season)){p.season='Rekindling';ch.push({k:'season',text:'Season is now Rekindling',why:'An intentional meeting after a quiet stretch.'})}
+    if(e.kind==='intentional'&&['Dormant','Drifting'].includes(p.season)){p.season='Reconnecting';ch.push({k:'season',text:'Trajectory is now Reconnecting',why:'An intentional meeting after a quiet stretch.'})}
     out.push({id,ch});
   }
   if(e.remember&&e.remember.text)for(const id of e.people){const p=n.people.find(x=>x.id===id);if(!p)continue;const k=e.remember.type;

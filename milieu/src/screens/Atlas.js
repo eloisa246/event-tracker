@@ -3,28 +3,27 @@ import {html} from '../lib/html.js';
 import {ago,avg,clamp,first,hash,iso,list,r2} from '../lib/helpers.js';
 import {momWord} from '../lib/intelligence.js';
 import {layout,rad} from '../lib/layout.js';
-import {P} from '../lib/seed.js';
-import {COLORS,STAGES,cv,onC,TRAJ_D} from '../lib/vocab.js';
-import {People} from '../screens/People.js';
+import {COLORS,STAGES,cv,onC,TRAJ_D,FREQ_N} from '../lib/vocab.js';
 import {Glyph,Seg,circleColor} from '../ui/atoms.js';
 
-const LENSES=[['closeness','Closeness'],['warmth','Warmth'],['momentum','Momentum'],['reciprocity','Reciprocity'],['frequency','Frequency'],['connect','Interconnected'],['trajectory','Trajectory']];
+const LENSES=[['closeness','Closeness'],['trust','Trust'],['proximity','Proximity'],['reciprocity','Reciprocity'],['rhythm','Rhythm'],['trajectory','Intentions'],['momentum','Momentum'],['connect','Interconnected']];
 function lensFill(s,p,st,lens){
-  if(lens==='warmth')return p.dims.warmth==null?'none':`color-mix(in oklab, var(--amber), var(--ox) ${Math.round(clamp((p.dims.warmth-.3)/.65)*100)}%)`;
   if(lens==='momentum')return st.mom>.12?'var(--moss)':st.mom<-.12?'var(--peri)':'var(--ink-3)';
-  if(lens==='reciprocity'||lens==='frequency')return 'var(--ink-3)';
+  if(lens==='reciprocity'||lens==='rhythm')return 'var(--ink-3)';
   if(lens==='connect')return `color-mix(in oklab, var(--sunk), var(--moss) ${Math.min(100,25+st.deg*20)}%)`;
-  if(lens==='trajectory'){const t=p.traj;return ['closer','outside','integrate','romance'].includes(t)?'var(--moss)':t==='reconnect'?'var(--amber)':['space','boundaries'].includes(t)?'var(--peri)':t==='letgo'?'var(--sunk)':'var(--ink-3)'}
-  return cv(circleColor(s,p));
+  if(lens==='trajectory'){const t=p.traj;return ['closer','outside','integrate','time','repair','introduce'].includes(t)?'var(--moss)':t==='reconnect'?'var(--amber)':['boundaries','distance'].includes(t)?'var(--peri)':'var(--ink-3)'}
+  const w=p.dims.warmth;if(typeof w!=='number')return 'none';
+  return `color-mix(in oklab, ${cv(circleColor(s,p))} ${Math.round(30+w*70)}%, var(--bg))`;
 }
 const LEGEND={
- closeness:'Distance from the centre is how close you feel. Colour is the circle someone belongs to. Size is how significant they are to you, not their worth. Stippled circles are resting or quiet.',
- warmth:'Colour runs from amber (cooler) to oxblood (warmer), from your check-ins. Hollow means not enough is known yet.',
+ closeness:'Distance from the centre is emotional closeness. Size is how significant someone is to you, not their worth. Colour is their circle; brighter means warmer. Hollow means warmth is unknown, a dashed outline means closeness is unknown. Solid lines are strong bonds between people, dashed lines looser ones. Stippling marks quiet stretches.',
+ trust:'Distance from the centre is trust instead of closeness. People whose trust you haven’t assessed wait at the outer edge.',
+ proximity:'Distance from the centre is where people live: your home at the centre, other countries at the edge. Compare it with Closeness to see who is near but not close, and far but dear.',
+ rhythm:'Solid rings show how often you’re in touch; the dashed ring shows how often you’d like to be. A gap between them is where a small plan helps.',
  momentum:'Green is gathering pace, blue is slowing, grey is steady. Based on the last 30 days against the three months before.',
  reciprocity:'The dark wedge is the share of recent plans they started. Half filled means initiative moves both ways.',
- frequency:'Size and rings show contacts per month over the last 90 days. Position still shows closeness, so someone close and far away stays central.',
  connect:'Size and colour show how many people they know in your Atlas. Bridges between circles are worth noticing.',
- trajectory:'The dashed ring shows where you would like this relationship to sit. The line runs from where it is now.'};
+ trajectory:'Green: you want it to grow. Amber: reconnecting. Blue: boundaries or distance, which Milieu respects. The dashed ring shows where you’d like it to sit.'};
 function Atlas({ui}){
   const {s,ST,byId}=ui;
   const [lens,setLens]=useState('closeness');
@@ -61,9 +60,7 @@ function Atlas({ui}){
     if(level==='communities'){const cid=e.target.closest&&e.target.closest('[data-c]')?.getAttribute('data-c');if(cid){setIso(cid);setLevel('people')}return}
     if(!id){setSel(null);setLinkA(null);return}
     if(mode==='connect'){if(!linkA){setLinkA(id);return}if(linkA===id){setLinkA(null);return}
-      const ex=s.connections.findIndex(c=>(c[0]===linkA&&c[1]===id)||(c[1]===linkA&&c[0]===id));
-      ui.upd(n=>{if(ex>=0){const c=n.connections[ex];c[2]=c[2]>=.8?null:r2(c[2]+.3);if(c[2]==null)n.connections.splice(ex,1)}else n.connections.push([linkA,id,.4])});
-      ui.setToast(ex>=0?(s.connections[ex][2]>=.8?`Removed the connection between ${first(byId[linkA])} and ${first(byId[id])}.`:'Connection strengthened.'):`Connected ${first(byId[linkA])} and ${first(byId[id])}.`);setLinkA(null);return}
+      ui.setSheet({t:'conn',a:linkA,b:id});setLinkA(null);return}
     setSel(id)};
   const visible=s.people.filter(p=>pos[p.id]);
   const dim=p=>iso&&!p.circles.includes(iso)&&!(iso==='_'&&!p.circles.length);
@@ -95,20 +92,22 @@ function Atlas({ui}){
           ${!past&&terr.map(t=>html`<g key=${t.c.id} opacity=${iso&&iso!==t.c.id?.25:1}><circle class="terr" cx=${t.cx} cy=${t.cy} r=${t.r} style=${{fill:cv(t.c.color),stroke:cv(t.c.color)}} fill-opacity=".09" stroke-opacity=".5" stroke-dasharray="2 4"/>
             <text x=${t.cx} y=${t.cy-t.r-6} text-anchor="middle" style=${{fill:cv(t.c.color),font:'600 10px var(--mono)',letterSpacing:'.08em'}}>${t.c.name.toUpperCase()}</text></g>`)}
           ${s.connections.map((c,i)=>{const a=P(c[0]),b=P(c[1]);if(!a||!b)return null;const hi=sel&&(c[0]===sel||c[1]===sel);const A=byId[c[0]],B=byId[c[1]];const d=(A&&dim(A))||(B&&dim(B));
-            return html`<line key=${i} class="edge" x1=${a.x} y1=${a.y} x2=${b.x} y2=${b.y} style=${{stroke:'var(--ink)'}} stroke-width=${.5+c[2]*2.4} opacity=${hi?.85:sel?.08:d?.05:.22} stroke-linecap="round"/>`})}
-          ${lens==='trajectory'&&visible.map(p=>{const q=P(p.id),dd=TRAJ_D[p.traj];if(!dd)return null;const r0=Math.hypot(q.x,q.y)||1,r1=rad(clamp(p.close+dd));const tx=q.x/r0*r1,ty=q.y/r0*r1;
+            const sv=c[2],m=c[3]||{};const dash=sv==null?'1 5':sv<=.25?'5 5':m.mode==='viame'?'2 6':null;
+            return html`<line key=${i} class="edge" x1=${a.x} y1=${a.y} x2=${b.x} y2=${b.y} style=${{stroke:m.type==='strained'?'var(--ox)':'var(--ink)'}} stroke-dasharray=${dash} stroke-width=${.6+(sv??.25)*2.8} opacity=${hi?.9:sel?.08:d?.05:.3} stroke-linecap="round"/>`})}
+          ${lens==='trajectory'&&visible.map(p=>{const q=P(p.id),dd=TRAJ_D[p.traj];if(!dd||typeof p.close!=='number')return null;const r0=Math.hypot(q.x,q.y)||1,r1=rad(clamp(p.close+dd));const tx=q.x/r0*r1,ty=q.y/r0*r1;
             return html`<g key=${'t'+p.id} opacity=${dim(p)?.15:1}><line x1=${q.x} y1=${q.y} x2=${tx} y2=${ty} style=${{stroke:'var(--ink)'}} stroke-width=".8"/><circle cx=${tx} cy=${ty} r=${q.rr} fill="none" style=${{stroke:'var(--ink)'}} stroke-dasharray="2 3"/></g>`})}
           ${visible.map(p=>{const q=P(p.id),st=ST[p.id],r=q.rr,f=lensFill(s,p,st,lens);const o=dim(p)?.14:sel&&sel!==p.id&&!neighbors.has(p.id)?.35:1;const si=STAGES.indexOf(p.stage),rings=p.stage==='Dormant connection'?1:Math.min(si+1,5);
             return html`<g key=${p.id} class="node" data-id=${p.id} opacity=${o}><g class="mv" style=${{transform:`translate(${q.x}px,${q.y}px)`}}><g class=${dragPos&&dragPos.id===p.id?'':'drift'} style=${{animationDelay:`${-hash(p.id)*7}s`}}>
               ${(sel===p.id||linkA===p.id)&&html`<circle r=${r+6} fill="none" style=${{stroke:'var(--ink)'}} stroke-width="1.5"/>`}
               ${neighbors.has(p.id)&&html`<circle r=${r+4} fill="none" style=${{stroke:'var(--ink)'}} stroke-width="1" stroke-dasharray="2 2"/>`}
-              <circle r=${r} style=${{fill:f==='none'?'var(--bg)':f,stroke:f==='none'?'var(--ink-3)':'none'}} stroke-width="1"/>
+              <circle r=${r} style=${{fill:f==='none'?'var(--bg)':f,stroke:f==='none'||q.unknown?'var(--ink-2)':'none'}} stroke-dasharray=${q.unknown?'2 3':null} stroke-width="1.2"/>
               ${lens==='reciprocity'&&st.inits.length>=2&&html`<path d=${(()=>{const t=1-st.share,a=t*Math.PI*2;if(t>=.999)return `M0 ${-r}A${r} ${r} 0 1 1 -.01 ${-r}Z`;return `M0 0L0 ${-r}A${r} ${r} 0 ${a>Math.PI?1:0} 1 ${Math.sin(a)*r} ${-Math.cos(a)*r}Z`})()} style=${{fill:'var(--ink)'}}/>`}
-              ${lens==='frequency'&&Array.from({length:Math.min(4,Math.round(st.freq))},(_,i)=>html`<circle key=${i} r=${r+3+i*3} fill="none" style=${{stroke:'var(--ink-3)'}} stroke-width=".7"/>`)}
+              ${lens==='rhythm'&&(()=>{const rh=p.rhythm||{};const ring=n=>n>=12?4:n>=4?3:n>=1?2:n>=.15?1:0;const a=ring(rh.freq?FREQ_N[rh.freq]:st.freq),d=rh.desired?ring(FREQ_N[rh.desired]):null;
+                return html`<g>${Array.from({length:a},(_,i)=>html`<circle key=${i} r=${r+3+i*3.5} fill="none" style=${{stroke:'var(--ink-2)'}} stroke-width=".8"/>`)}${d!=null&&d!==a&&html`<circle r=${r+3+(d-1)*3.5+1.5} fill="none" style=${{stroke:'var(--amber)'}} stroke-width="1.2" stroke-dasharray="2 2.5"/>`}</g>`})()}
               ${lens==='momentum'&&Math.abs(st.mom)>.12&&html`<path d=${st.mom>0?`M${-r*.4} ${r*.25}L0 ${-r*.35}L${r*.4} ${r*.25}`:`M${-r*.4} ${-r*.25}L0 ${r*.35}L${r*.4} ${-r*.25}`} fill="none" style=${{stroke:'var(--on-bright)'}} stroke-width="1.6"/>`}
               ${['closeness','connect'].includes(lens)&&Array.from({length:rings},(_,i)=>html`<circle key=${i} r=${r*(1-(i+1)/(rings+1))} fill="none" style=${{stroke:'var(--paper)'}} stroke-width=".7" opacity=".8"/>`)}
               ${st.quiet&&html`<circle r=${r} fill="url(#stip)"/>`}
-              ${showLabel(p,r)&&html`<text y=${r+12} text-anchor="middle" style=${{fill:'var(--ink)',font:`${sel===p.id?600:500} 10.5px var(--display)`,paintOrder:'stroke',stroke:'var(--bg)',strokeWidth:3}}>${first(p)}</text>`}
+              ${showLabel(p,r)&&html`<text y=${r+13} text-anchor="middle" style=${{fill:'var(--ink)',font:`${sel===p.id?600:500} 10.5px var(--display)`,paintOrder:'stroke',stroke:'var(--bg)',strokeWidth:3}}>${first(p)}</text>`}
             </g></g></g>`})}
         </g>`}
         <g aria-hidden="true"><circle r="17" fill="url(#sph)"/><circle r="17" fill="#fff" filter="url(#g2)" opacity=".3"/><line x1="-26" x2="26" style=${{stroke:'var(--ink)'}} stroke-width=".6"/><line y1="-26" y2="26" style=${{stroke:'var(--ink)'}} stroke-width=".6"/>
@@ -125,7 +124,7 @@ function Atlas({ui}){
       </div>
       ${panel&&html`<${AtlasPanel} ui=${ui} mode=${mode} setMode=${m=>{setMode(m);setLinkA(null)}} iso=${iso} setIso=${setIso}/>`}
       ${mode==='arrange'&&html`<div class="hint">Drag people to place them where they feel right.</div>`}
-      ${mode==='connect'&&html`<div class="hint">${linkA?`Now tap who ${first(byId[linkA])} knows. Tap an existing link again to strengthen or remove it.`:'Tap one person, then another, to connect them.'}</div>`}
+      ${mode==='connect'&&html`<div class="hint">${linkA?`Now tap someone ${first(byId[linkA])} knows.`:'Tap one person, then another, to describe how they know each other.'}</div>`}
       ${past&&html`<div class="hint">A year ago. ${s.people.filter(p=>p.closePast==null).length} people in your Atlas today hadn’t met you yet.</div>`}
     </div>
     <div class="zoom"><button onClick=${()=>setView(v=>({...v,k:clamp(v.k*1.25,.5,3.2)}))} aria-label="Zoom in">+</button><button onClick=${()=>setView(v=>({...v,k:clamp(v.k/1.25,.5,3.2)}))} aria-label="Zoom out">−</button><button onClick=${()=>setView({k:k0,x:0,y:0})} aria-label="Reset view" style=${{fontSize:14}}>⟲</button></div>
