@@ -403,3 +403,5 @@ html.calm .ripple{display:none}
 /* breathing is cheap: stepped (few repaints a second) and paused while a finger is on the map */
 .breathe{animation-timing-function:steps(36,end)}
 .gesturing .breathe,.gesturing .answer,.gesturing .ripple{animation:none}
+.sync,.sync-f{display:flex;flex-direction:column;gap:8px}
+.sync input{width:100%}

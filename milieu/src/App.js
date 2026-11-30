@@ -6,6 +6,7 @@ import {applyLog} from './lib/logging.js';
 import {seed} from './lib/seed.js';
 import {CAPS,USER} from './lib/vocab.js';
 import {Onboarding} from './screens/Onboarding.js';
+import {useSync} from './lib/sync.js';
 import {ConnSheet} from './ui/sheets.js';
 import {Atlas} from './screens/Atlas.js';
 import {People} from './screens/People.js';
@@ -23,6 +24,7 @@ function parseHash(){const h=(location.hash||'').slice(1);if(h.startsWith('perso
 
 function App(){
   const [s,setS]=useState(loadState);
+  const sync=useSync(s,st=>setS(st));
   if(s.user)Object.assign(USER,s.user);
   const [route,setRoute]=useState(parseHash);
   const [sheet,setSheet]=useState(null);
@@ -33,14 +35,14 @@ function App(){
   useEffect(()=>{const f=()=>setRoute(parseHash());addEventListener('hashchange',f);return()=>removeEventListener('hashchange',f)},[]);
   useEffect(()=>{if(!toast)return;const t=setTimeout(()=>setToast(null),2800);return()=>clearTimeout(t)},[toast]);
   const go=(v,id)=>{const h=v==='person'?`person-${id}`:v;if(location.hash.slice(1)!==h)location.hash=h;setRoute(v==='person'?{v,id}:{v});const m=document.querySelector('.main');if(m)m.scrollTop=0};
-  const upd=fn=>setS(prev=>{const n=structuredClone(prev);fn(n);return n});
+  const upd=fn=>setS(prev=>{const n=structuredClone(prev);fn(n);n.modifiedAt=Date.now();return n});
   const ST=useMemo(()=>!s.onboarded?{}:Object.fromEntries(s.people.map(p=>[p.id,stats(s,p)])),[s]);
   const byId=useMemo(()=>!s.onboarded?{}:Object.fromEntries(s.people.map(p=>[p.id,p])),[s.people]);
   const recs=useMemo(()=>!s.onboarded?[]:recommendations(s,ST),[s,ST]);
-  const ui={s,ST,byId,recs,upd,go,setSheet,setToast,
+  const ui={s,ST,byId,recs,upd,go,setSheet,setToast,sync,
     log:(pre={},mode='quick')=>setSheet({t:'log',pre,mode}),
     plan:(pre={})=>setSheet({t:'plan',pre}),
-    submitLog:e=>{const before=Object.fromEntries(e.people.map(id=>[id,{st:ST[id],p:byId[id]}]));const n=structuredClone(s);const res=applyLog(n,e);setS(n);setSheet({t:'result',res,before,entry:e})},
+    submitLog:e=>{const before=Object.fromEntries(e.people.map(id=>[id,{st:ST[id],p:byId[id]}]));const n=structuredClone(s);const res=applyLog(n,e);n.modifiedAt=Date.now();setS(n);setSheet({t:'result',res,before,entry:e})},
     actOn:r=>{const a=r.act;if(a.t==='plan')setSheet({t:'plan',pre:{title:a.title,type:a.type,people:a.people,date:a.date}});
       else if(a.t==='log')setSheet({t:'log',pre:{people:a.people,what:a.what,kind:a.kind,init:a.init},mode:'quick'});
       else if(a.t==='space'){upd(n=>{n.recs.snoozed[r.id]=addDays(n.today,21)});setToast('Noted. Milieu won’t raise this for three weeks.')}
@@ -49,7 +51,7 @@ function App(){
   const cur=route.v==='person'?'people':route.v;
   const capL=(CAPS.find(c=>c[0]===s.capacity)||CAPS[1])[1];
   const Mark=html`<button class="mark" onClick=${()=>go('today')} aria-label="Milieu, go to Today"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" fill="none" style=${{stroke:'var(--ink)'}} stroke-width="1.4"/><circle cx="11" cy="11" r="3.2" style=${{fill:'var(--ink)'}}/><circle cx="17.2" cy="6.4" r="2.4" style=${{fill:'var(--moss)'}}/></svg><b>milieu</b></button>`;
-  if(!s.onboarded)return html`<${Onboarding} onDone=${st=>{setS(st);location.hash='today';setRoute({v:'today'})}}/>`;
+  if(!s.onboarded)return html`<${Onboarding} sync=${sync} onDone=${st=>{setS({...st,modifiedAt:Date.now()});location.hash='today';setRoute({v:'today'})}}/>`;
   return html`<div class="app">
     <nav class="rail" aria-label="Primary">${Mark}
       ${nav.map(([k,l,ic])=>html`<button key=${k} class="tab" aria-current=${cur===k?'page':null} onClick=${()=>go(k)}>${ic}<span>${k==='possibilities'?'Possibilities':l}</span></button>`)}

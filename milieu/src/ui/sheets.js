@@ -1,6 +1,7 @@
 import React,{useState,useEffect,useMemo,useRef} from 'react';
 import {html} from '../lib/html.js';
 import {ConnFields,Chips,connStrength,connKey} from './fields.js';
+import {SyncPanel} from './syncpanel.js';
 import {REL_TYPES,FAMILY_T,CONN_S} from '../lib/vocab.js';
 import {LS} from '../App.js';
 import {T0,addDays,ago,avg,first,fmt,relDay,toD} from '../lib/helpers.js';
@@ -184,8 +185,10 @@ function DataSection({ui}){
   const download=()=>{const blob=new Blob([JSON.stringify(s,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`milieu-backup-${s.today||'today'}.json`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);setMsg('Backup downloaded. If nothing appeared, your browser blocked the download here.')};
   const restore=e=>{const f=e.target.files&&e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const j=JSON.parse(r.result);if(!j||!j.people||!j.circles)throw 0;ui.upd(n=>{Object.keys(n).forEach(k=>delete n[k]);Object.assign(n,j,{v:4})});setMsg(`Restored ${j.people.length} people from ${f.name}.`)}catch(err){setMsg('That file isn’t a Milieu backup.')}};r.readAsText(f);e.target.value=''};
   return html`<div style=${{borderTop:'1px solid var(--rule-2)',paddingTop:14,display:'flex',flexDirection:'column',gap:8}}>
-    <div class="lab" style=${{fontWeight:600}}>Your data</div>
-    <p class="small">Saved automatically on this device${saved?`, last at ${new Date(saved).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}`:''}. ${persist==='1'?'Your browser has agreed to keep it even when space runs low.':'Your browser may clear it if storage runs low or you clear site data, so keep a backup.'} Nothing is sent to any server.</p>
+    <div class="lab" style=${{fontWeight:600}}>Sync across devices</div>
+    <${SyncPanel} sync=${ui.sync}/>
+    <div class="lab" style=${{fontWeight:600,marginTop:10}}>Your data</div>
+    <p class="small">Saved automatically on this device${saved?`, last at ${new Date(saved).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}`:''}. ${persist==='1'?'Your browser has agreed to keep it even when space runs low.':'Your browser may clear it if storage runs low or you clear site data, so keep a backup.'} ${ui.sync&&ui.sync.status==='on'?'A locked copy also syncs to your account.':'Nothing is sent to any server.'}</p>
     <div class="row"><button class="btn sm" onClick=${download}>Download backup</button><label class="btn sm quiet" style=${{cursor:'pointer'}}>Restore from backup<input id="restore" type="file" accept="application/json,.json" onChange=${restore} style=${{display:'none'}}/></label></div>
     ${msg&&html`<p class="small muted" role="status">${msg}</p>`}</div>`;
 }

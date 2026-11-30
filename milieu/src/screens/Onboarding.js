@@ -6,6 +6,7 @@ import {P,seed} from '../lib/seed.js';
 import {rad} from '../lib/layout.js';
 import {observations} from '../lib/observe.js';
 import {Assess,asNum,Chips,ConnFields,connStrength} from '../ui/fields.js';
+import {SyncPanel} from '../ui/syncpanel.js';
 
 /* Onboarding, in seven movements:
    1 you and your social landscape · 2 circles · 3 people and relationship types ·
@@ -103,7 +104,7 @@ function TypePicker({v,on}){
       ${more&&html`<input id="ob-ct" type="text" value=${c} onChange=${e=>setC(e.target.value)} placeholder="Your own, e.g. Godparent" style=${{flex:1,minWidth:160}} onKeyDown=${e=>{if(e.key==='Enter'){e.preventDefault();if(c.trim()){on([...v,c.trim()]);setC('')}}}}/>`}</div></div>`;
 }
 
-function Onboarding({onDone}){
+function Onboarding({onDone,sync}){
   const draft=useMemo(loadDraft,[]);
   const [resume,setResume]=useState(!!(draft&&(draft.phase>0||draft.people.length)));
   const [d,setD]=useState(()=>draft||fresh());
@@ -152,7 +153,8 @@ function Onboarding({onDone}){
   if(id==='intro')body=html`<${Q} title="Your Atlas begins with you." lede="Before mapping anyone else, a few questions about your social world as it is now. There are no right answers, and every question can be skipped.">
       <div class="field"><label for="ob-me">What should Milieu call you?</label><input id="ob-me" type="text" autocomplete="given-name" enterkeyhint="next" value=${d.me} onChange=${e=>set('me',e.target.value)} placeholder="Your first name"/></div>
       <div class="field"><label for="ob-city">Where do you live?</label><input id="ob-city" type="text" enterkeyhint="done" value=${d.city} onChange=${e=>set('city',e.target.value)} placeholder="City"/><span class="small muted" style=${{marginTop:4}}>Used to tell people nearby from people far away.</span></div>
-      <p class="small muted">Everything stays in this browser. Your progress saves as you go.</p><//>`;
+      <p class="small muted">Your progress saves as you go. Nothing leaves this device unless you choose to sync.</p>
+      ${sync&&sync.available&&html`<details class="ob-person"><summary><b>Already have an Atlas?</b><span class="small muted">Sign in to bring it to this device</span></summary><${SyncPanel} sync=${sync} compact=${true}/></details>`}<//>`;
   else if(id==='satisfaction')body=html`<${Q} kicker="Your social landscape · 1 of 6" title="How does your social life feel right now?"><${Pick} opts=${SATIS} v=${L.satisfaction} on=${v=>land('satisfaction',v)}/><//>`;
   else if(id==='season')body=html`<${Q} kicker="Your social landscape · 2 of 6" title="What kind of chapter are you in?" lede="Choose any that fit."><${Pick} multi opts=${PHASE_OF_LIFE} v=${L.phase} on=${v=>land('phase',v)}/><//>`;
   else if(id==='belonging')body=html`<${Q} kicker="Your social landscape · 3 of 6" title="Is there somewhere you feel you belong?" lede="A place, a group, a table where you don’t have to explain yourself."><${Pick} opts=${BELONG} v=${L.belonging} on=${v=>land('belonging',v)}/><//>`;
