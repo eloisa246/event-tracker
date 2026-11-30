@@ -1,4 +1,4 @@
-import React,{useState,useEffect,useMemo,useRef} from 'react';
+import React,{useState,useEffect,useLayoutEffect,useMemo,useRef} from 'react';
 import {flushSync} from 'react-dom';
 import {html} from '../lib/html.js';
 import {ago,avg,clamp,first,hash,r2} from '../lib/helpers.js';
@@ -15,6 +15,26 @@ const RING_WORD=c=>c>=.8?'Inner circle':c>=.6?'Close':c>=.35?'Familiar':'At the 
 const closeFromR=r=>clamp(1-(r-58)/350,.05,1);
 const buzz=(s,ms=8)=>{if((s.prefs||{}).haptics===false)return;try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
 
+/* Paint one circle's pool of pigment to an offscreen canvas.
+   Many jittered radial washes give a soft, irregular watercolour edge without SVG filters,
+   so panning and breathing never re-rasterise it. */
+const POOL_W=1400,POOL_SCALE=.55;
+const hexRgb=h=>{h=h.replace('#','');if(h.length===3)h=h.split('').map(c=>c+c).join('');const n=parseInt(h,16);return [(n>>16)&255,(n>>8)&255,n&255]};
+/* All pools in one image: pigments multiply where circles overlap (screen in dark mode), computed once, not per frame. */
+function paintPools(groups,dark,focus){
+  const c=document.createElement('canvas');c.width=c.height=Math.round(POOL_W*POOL_SCALE);const g=c.getContext('2d');
+  g.scale(POOL_SCALE,POOL_SCALE);g.translate(POOL_W/2,POOL_W/2);g.globalCompositeOperation=dark?'screen':'multiply';
+  const css=getComputedStyle(document.documentElement);
+  for(const {id,color,pts} of groups){const [R,G,B]=hexRgb(css.getPropertyValue('--'+color).trim()||'#888888');const a=(dark?.9:1)*(focus&&focus!==id?.18:1);
+  for(const q of pts){for(let k=0;k<7;k++){const h1=hash(q.p.id+'x'+k),h2=hash(q.p.id+'y'+k),h3=hash(q.p.id+'r'+k);
+    const x=q.x+(h1-.5)*(q.rr+40)*1.1,y=q.y+(h2-.5)*(q.rr+40)*1.1,rad=(q.rr+46)*(.65+h3*.7);
+    const gr=g.createRadialGradient(x,y,0,x,y,rad);gr.addColorStop(0,`rgba(${R},${G},${B},${.085*a})`);gr.addColorStop(.62,`rgba(${R},${G},${B},${.06*a})`);gr.addColorStop(.86,`rgba(${R},${G},${B},${.025*a})`);gr.addColorStop(1,`rgba(${R},${G},${B},0)`);
+    g.fillStyle=gr;g.beginPath();g.arc(x,y,rad,0,Math.PI*2);g.fill()}}}
+  return c.toDataURL('image/png');
+}
+const isDark=()=>{const t=document.documentElement.getAttribute('data-theme');return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
+
+const curve=(a,b)=>{const mx=(a.x+b.x)/2,my=(a.y+b.y)/2,nx=-(b.y-a.y)*.12,ny=(b.x-a.x)*.12;return `M${a.x} ${a.y}Q${mx+nx} ${my+ny} ${b.x} ${b.y}`};
 function tint(s,p,st,lens){
   if(lens==='momentum')return st.mom>.12?'moss':st.mom<-.12?'peri':'slate';
   if(lens==='trajectory'){const t=p.traj;return ['closer','outside','integrate','time','repair','introduce'].includes(t)?'moss':t==='reconnect'?'amber':['boundaries','distance'].includes(t)?'peri':'slate'}
@@ -34,42 +54,56 @@ function Atlas({ui}){
   const [edge,setEdge]=useState(null);
   const [menu,setMenu]=useState(null);
   const [past,setPast]=useState(false);
-  const [dragPos,setDragPos]=useState(null);
+  const [dragPos]=useState(null);
+  const [dragWord,setDragWord]=useState(null);
   const [ripple,setRipple]=useState(null);
   const [newEdge,setNewEdge]=useState(null);
+  const gRef=useRef(),viewRef=useRef(null),commitT=useRef(0),wrapRef=useRef(),boxRef=useRef(),committed=useRef(null);
   const svgRef=useRef(),ptr=useRef(new Map()),drag=useRef(null),raf=useRef(0),born=useRef(Date.now());
   const pos=useMemo(()=>layout(s,ST,lens,past),[s.people,s.circles,s.pins,s.connections,lens,past,ST]);
+  if(!viewRef.current)viewRef.current=view;
+  if(!committed.current)committed.current=view;
+  /* During a gesture the whole map moves as one composited layer (no repaint); real coordinates settle on release. */
+  const applyView=v=>{viewRef.current=v;const c=committed.current,w=wrapRef.current;if(!w)return;const {sc,ox,oy}=geom();const A=v.k/c.k;
+    const bx=ox+(v.x+500)*sc-A*(ox+(c.x+500)*sc),by=oy+(v.y+500)*sc-A*(oy+(c.y+500)*sc);w.style.transform=`translate(${bx}px,${by}px) scale(${A})`};
+  const commitView=()=>setView({...viewRef.current});
+  useLayoutEffect(()=>{viewRef.current=view;committed.current=view;if(wrapRef.current)wrapRef.current.style.transform=''},[view]);
   const P=id=>dragPos&&dragPos.id===id&&pos[id]?{...pos[id],x:dragPos.x,y:dragPos.y}:pos[id];
   const neighbors=useMemo(()=>{const m=new Set();if(sel)s.connections.forEach(c=>{if(c[0]===sel)m.add(c[1]);if(c[1]===sel)m.add(c[0])});return m},[sel,s.connections]);
-  const geom=()=>{const r=svgRef.current.getBoundingClientRect();const sc=Math.min(r.width,r.height)/1000;return {r,sc,ox:(r.width-1000*sc)/2,oy:(r.height-1000*sc)/2}};
-  const toWorld=(cx,cy)=>{const {r,sc,ox,oy}=geom();return {x:((cx-r.left-ox)/sc-500-view.x)/view.k,y:((cy-r.top-oy)/sc-500-view.y)/view.k}};
-  const toScreen=(wx,wy)=>{const {sc,ox,oy}=geom();return {x:ox+(wx*view.k+view.x+500)*sc,y:oy+(wy*view.k+view.y+500)*sc}};
-  useEffect(()=>{const el=svgRef.current;if(!el)return;const f=e=>{e.preventDefault();setView(v=>({...v,k:clamp(v.k*(e.deltaY<0?1.1:1/1.1),.5,3.4)}))};el.addEventListener('wheel',f,{passive:false});return()=>el.removeEventListener('wheel',f)},[]);
+  const geom=()=>{const r=(boxRef.current||svgRef.current).getBoundingClientRect();const sc=Math.min(r.width,r.height)/1000;return {r,sc,ox:(r.width-1000*sc)/2,oy:(r.height-1000*sc)/2}};
+  const toWorld=(cx,cy)=>{const {r,sc,ox,oy}=geom();const v=viewRef.current;return {x:((cx-r.left-ox)/sc-500-v.x)/v.k,y:((cy-r.top-oy)/sc-500-v.y)/v.k}};
+  const toScreen=(wx,wy)=>{const {sc,ox,oy}=geom();const v=viewRef.current;return {x:ox+(wx*v.k+v.x+500)*sc,y:oy+(wy*v.k+v.y+500)*sc}};
+  useEffect(()=>{const el=svgRef.current;if(!el)return;const f=e=>{e.preventDefault();const v=viewRef.current;applyView({...v,k:clamp(v.k*(e.deltaY<0?1.1:1/1.1),.5,3.4)});clearTimeout(commitT.current);commitT.current=setTimeout(commitView,160)};el.addEventListener('wheel',f,{passive:false});return()=>el.removeEventListener('wheel',f)},[]);
   useEffect(()=>()=>cancelAnimationFrame(raf.current),[]);
 
   /* soft resistance: the node follows the finger through a damped spring, not 1:1 */
-  const springLoop=()=>{const d=drag.current;if(!d||d.type!=='node')return;const c=d.cur,t=d.target;c.vx=(c.vx+(t.x-c.x)*.16)*.62;c.vy=(c.vy+(t.y-c.y)*.16)*.62;c.x+=c.vx;c.y+=c.vy;setDragPos({id:d.id,x:c.x,y:c.y});raf.current=requestAnimationFrame(springLoop)};
+  const springLoop=()=>{const d=drag.current;if(!d||d.type!=='node')return;const c=d.cur,t=d.target;c.vx=(c.vx+(t.x-c.x)*.16)*.62;c.vy=(c.vy+(t.y-c.y)*.16)*.62;c.x+=c.vx;c.y+=c.vy;
+    if(!d.el){d.el=svgRef.current.querySelector(`[data-id="${d.id}"] .mv`);d.el&&d.el.classList.add('held');d.edges=[...svgRef.current.querySelectorAll(`path[data-a="${d.id}"],path[data-b="${d.id}"]`)]}
+    if(d.el)d.el.style.transform=`translate(${c.x}px,${c.y}px)`;
+    for(const p of d.edges){const other=p.getAttribute('data-a')===d.id?p.getAttribute('data-b'):p.getAttribute('data-a');const o=pos[other];if(!o)continue;const a=p.getAttribute('data-a')===d.id?c:o,b=p.getAttribute('data-a')===d.id?o:c;p.setAttribute('d',curve(a,b))}
+    const w=RING_WORD(closeFromR(Math.hypot(c.x,c.y)));if(w!==d.word){d.word=w;setDragWord({name:first(byId[d.id]),word:w})}
+    raf.current=requestAnimationFrame(springLoop)};
 
-  const down=e=>{if(menu)setMenu(null);const el=svgRef.current;el.setPointerCapture(e.pointerId);ptr.current.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  const down=e=>{if(menu)setMenu(null);boxRef.current&&boxRef.current.classList.add('gesturing');const el=svgRef.current;el.setPointerCapture(e.pointerId);ptr.current.set(e.pointerId,{x:e.clientX,y:e.clientY});
     const nid=e.target.closest&&e.target.closest('[data-id]')?.getAttribute('data-id');const eid=e.target.closest&&e.target.closest('[data-edge]')?.getAttribute('data-edge');
-    if(ptr.current.size===2){const [a,b]=[...ptr.current.values()];drag.current={type:'pinch',d0:Math.hypot(a.x-b.x,a.y-b.y),k0:view.k};return}
+    if(ptr.current.size===2){const [a,b]=[...ptr.current.values()];drag.current={type:'pinch',d0:Math.hypot(a.x-b.x,a.y-b.y),k0:viewRef.current.k};return}
     if(draw&&nid){const q=pos[nid];drag.current={type:'draw',id:nid};setGhost({from:nid,x:q.x,y:q.y});return}
     if(nid&&!past&&lens==='closeness'){const q=pos[nid];drag.current={type:'node',id:nid,sx:e.clientX,sy:e.clientY,moved:false,start:{...q},cur:{x:q.x,y:q.y,vx:0,vy:0},target:{x:q.x,y:q.y},w0:toWorld(e.clientX,e.clientY)};return}
-    drag.current={type:'pan',id:nid,edge:eid,sx:e.clientX,sy:e.clientY,v:{...view},moved:false,cid:e.target.closest&&e.target.closest('[data-c]')?.getAttribute('data-c')}};
+    drag.current={type:'pan',id:nid,edge:eid,sx:e.clientX,sy:e.clientY,v:{...viewRef.current},moved:false,cid:e.target.closest&&e.target.closest('[data-c]')?.getAttribute('data-c')}};
   const move=e=>{if(!ptr.current.has(e.pointerId))return;ptr.current.set(e.pointerId,{x:e.clientX,y:e.clientY});const d=drag.current;if(!d)return;
-    if(d.type==='pinch'){const [a,b]=[...ptr.current.values()];if(!b)return;setView(v=>({...v,k:clamp(d.k0*Math.hypot(a.x-b.x,a.y-b.y)/d.d0,.5,3.4)}));return}
+    if(d.type==='pinch'){const [a,b]=[...ptr.current.values()];if(!b)return;applyView({...viewRef.current,k:clamp(d.k0*Math.hypot(a.x-b.x,a.y-b.y)/d.d0,.5,3.4)});return}
     if(d.type==='draw'){const w=toWorld(e.clientX,e.clientY);setGhost(g=>g&&{...g,x:w.x,y:w.y});return}
     const dx=e.clientX-d.sx,dy=e.clientY-d.sy;if(!d.moved&&Math.hypot(dx,dy)>5){d.moved=true;if(d.type==='node'){setSel(null);raf.current=requestAnimationFrame(springLoop)}}if(!d.moved)return;
-    if(d.type==='pan'){const {sc}=geom();setView({...d.v,x:d.v.x+dx/sc,y:d.v.y+dy/sc})}
+    if(d.type==='pan'){const {sc}=geom();applyView({...d.v,x:d.v.x+dx/sc,y:d.v.y+dy/sc})}
     else if(d.type==='node'){const w=toWorld(e.clientX,e.clientY);d.target={x:d.start.x+(w.x-d.w0.x),y:d.start.y+(w.y-d.w0.y)}}};
-  const up=e=>{ptr.current.delete(e.pointerId);const d=drag.current;if(!d)return;if(d.type==='pinch'){if(!ptr.current.size)drag.current=null;return}drag.current=null;cancelAnimationFrame(raf.current);
+  const up=e=>{ptr.current.delete(e.pointerId);if(!ptr.current.size&&boxRef.current)boxRef.current.classList.remove('gesturing');const d=drag.current;if(!d)return;if(d.type==='pinch'){if(!ptr.current.size){drag.current=null;commitView()}return}drag.current=null;if(d.type==='pan'&&d.moved)commitView();cancelAnimationFrame(raf.current);
     if(d.type==='draw'){setGhost(null);const hit=document.elementFromPoint(e.clientX,e.clientY);const to=hit&&hit.closest&&hit.closest('[data-id]')?.getAttribute('data-id');
       if(to&&to!==d.id){const ex=s.connections.findIndex(c=>(c[0]===d.id&&c[1]===to)||(c[0]===to&&c[1]===d.id));
         if(ex<0){ui.upd(n=>{n.connections.push([d.id,to,.4,{s:'friendly',type:null,mode:null}])});setNewEdge(d.id+to);setEdge(s.connections.length);buzz(s,12)}else setEdge(ex)}return}
     if(d.type==='node'){if(!d.moved){choose(d.id);return}
       const {x,y}=d.cur;const c=r2(closeFromR(Math.hypot(x,y))),p=byId[d.id],was=typeof p.close==='number'?p.close:null;
       ui.upd(n=>{n.pins[d.id]={x:r2(x),y:r2(y)};const q=n.people.find(z=>z.id===d.id);q.close=c;q.manual.close=true});
-      setDragPos(null);buzz(s,10);
+      if(d.el)d.el.classList.remove('held');setDragWord(null);buzz(s,10);
       ui.setToast(was==null?`${first(p)} placed: ${RING_WORD(c).toLowerCase()}.`:c>was+.04?`${first(p)} feels closer now.`:c<was-.04?`${first(p)} has moved outward.`:`${first(p)} settled.`);return}
     if(d.moved)return;
     if(d.edge!=null){setEdge(+d.edge);setSel(null);return}
@@ -81,6 +115,7 @@ function Atlas({ui}){
   const open=id=>{const go=()=>ui.go('person',id);if(document.startViewTransition&&(s.prefs||{}).motion!=='reduced')document.startViewTransition(()=>flushSync(go));else go()};
 
   const visible=s.people.filter(p=>pos[p.id]);
+  const poolImg=useMemo(()=>{const groups=s.circles.map(c=>({id:c.id,color:c.color,pts:visible.filter(p=>p.circles.includes(c.id)).map(p=>({...pos[p.id],p}))})).filter(g=>g.pts.length);return groups.length?paintPools(groups,isDark(),focus):null},[pos,s.circles,focus]);
   const inFocus=p=>!focus||(focus==='_'?!p.circles.length:p.circles.includes(focus));
   const pools=s.circles.map(c=>{const m=visible.filter(p=>p.circles.includes(c.id));if(!m.length)return null;const pts=m.map(p=>({...P(p.id),p}));const cx=avg(pts.map(q=>q.x)),cy=avg(pts.map(q=>q.y));
     return {c,pts,cx,cy,r:Math.max(70,...pts.map(q=>Math.hypot(q.x-cx,q.y-cy)+q.rr+40))}}).filter(Boolean);
@@ -91,27 +126,24 @@ function Atlas({ui}){
   const edgeAt=E&&P(E[0])&&P(E[1])&&svgRef.current?toScreen((P(E[0]).x+P(E[1]).x)/2,(P(E[0]).y+P(E[1]).y)/2):null;
   const lensNote={closeness:'Size is significance. Brighter means warmer; a hollow centre means warmth isn’t known yet. Faint dotted threads are loose ties.',trust:'People whose trust you haven’t described wait at the outer edge.',proximity:'Compare with Closeness: who is near but not close, and far but dear.',rhythm:'Rings show how often you’re in touch. The dotted amber ring is how often you’d like to be.',reciprocity:'Oxblood: mostly you reach out. Teal: mostly them. Ochre: both. A darker wedge shows their share.',trajectory:'Dotted circles show where you’d like each relationship to sit.',momentum:'Green is gathering, blue is slowing, slate is steady.'}[lens];
 
-  return html`<div class="atlas painterly">
-    <svg class="map" ref=${svgRef} viewBox="-500 -500 1000 1000" preserveAspectRatio="xMidYMid meet" onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${up} role="img" aria-label="Your Atlas. People are placed by how close they feel; drag to move them.">
+  return html`<div class="atlas painterly" ref=${boxRef}>
+    <div class="mapwrap" ref=${wrapRef}><svg class="map" ref=${svgRef} viewBox="-500 -500 1000 1000" preserveAspectRatio="xMidYMid meet" onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${up} role="img" aria-label="Your Atlas. People are placed by how close they feel; drag to move them.">
       <defs>
-        <filter id="pool" x="-40%" y="-40%" width="180%" height="180%"><feTurbulence type="fractalNoise" baseFrequency=".011" numOctaves="3" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="46" xChannelSelector="R" yChannelSelector="G" result="d"/><feGaussianBlur in="d" stdDeviation="9"/></filter>
-        <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3.5"/></filter>
         ${[...COLORS,'slate'].map(c=>html`<radialGradient key=${c} id=${'nd-'+c} cx=".36" cy=".32" r=".75"><stop offset="0" style=${{stopColor:`color-mix(in oklab, var(--${c}), white 55%)`}}/><stop offset=".55" style=${{stopColor:cv(c)}}/><stop offset="1" style=${{stopColor:`color-mix(in oklab, var(--${c}), black 28%)`}}/></radialGradient>`)}
+        <radialGradient id="shade"><stop offset=".55" style=${{stopColor:'var(--ink)',stopOpacity:.18}}/><stop offset="1" style=${{stopColor:'var(--ink)',stopOpacity:0}}/></radialGradient>
         <radialGradient id="pearl" cx=".38" cy=".32" r=".8"><stop offset="0" stop-color="#FFFDF7"/><stop offset=".6" stop-color="#E9E1D0"/><stop offset="1" stop-color="#B5AC98"/></radialGradient>
         <radialGradient id="glow"><stop offset="0" style=${{stopColor:'var(--amber)',stopOpacity:.18}}/><stop offset="1" style=${{stopColor:'var(--amber)',stopOpacity:0}}/></radialGradient>
       </defs>
-      <g transform=${`translate(${view.x} ${view.y}) scale(${view.k})`}>
+      <g ref=${gRef} transform=${`translate(${view.x} ${view.y}) scale(${view.k})`}>
         <circle r="300" fill="url(#glow)"/>
-        <g class="pools">${pools.map(t=>html`<g key=${t.c.id} class="pool" style=${{opacity:focus&&focus!==t.c.id?.16:1}}>
-          <g filter="url(#pool)">${t.pts.map(q=>html`<circle key=${q.p.id} class="pool-blob" style=${{transform:`translate(${q.x}px,${q.y}px)`,fill:cv(t.c.color)}} r=${q.rr+58} opacity=".22"/>`)}</g>
-          <g filter="url(#pool)">${t.pts.map(q=>html`<circle key=${q.p.id} class="pool-blob" style=${{transform:`translate(${q.x}px,${q.y}px)`,fill:cv(t.c.color)}} r=${q.rr+28} opacity=".18"/>`)}</g>
-          <circle data-c=${t.c.id} cx=${t.cx} cy=${t.cy} r=${t.r} fill="transparent"/></g>`)}</g>
+        <g class="pools">${poolImg&&html`<image class="pool-img" href=${poolImg} x=${-POOL_W/2} y=${-POOL_W/2} width=${POOL_W} height=${POOL_W}/>`}
+          ${pools.map(t=>html`<circle key=${'h'+t.c.id} data-c=${t.c.id} cx=${t.cx} cy=${t.cy} r=${t.r} fill="transparent"/>`)}</g>
         ${pools.map(t=>(view.k>.85||focus===t.c.id)&&html`<text key=${'l'+t.c.id} class="pool-name" x=${t.cx} y=${t.cy-t.r+6} text-anchor="middle" style=${{fill:`color-mix(in oklab, var(--${t.c.color}), var(--ink) 40%)`,opacity:focus&&focus!==t.c.id?.2:.9}}>${t.c.name}</text>`)}
         <g class="edges">${s.connections.map((c,i)=>{const a=P(c[0]),b=P(c[1]);if(!a||!b)return null;const A=byId[c[0]],B=byId[c[1]];const hi=sel&&(c[0]===sel||c[1]===sel);const off=(A&&!inFocus(A))||(B&&!inFocus(B));
-          const sv=c[2],m=c[3]||{};const loose=sv==null||sv<=.25||m.mode==='viame';const mx=(a.x+b.x)/2,my=(a.y+b.y)/2,nx=-(b.y-a.y)*.12,ny=(b.x-a.x)*.12;const d=`M${a.x} ${a.y}Q${mx+nx} ${my+ny} ${b.x} ${b.y}`;
+          const sv=c[2],m=c[3]||{};const loose=sv==null||sv<=.25||m.mode==='viame';const d=curve(a,b);
           return html`<g key=${c[0]+c[1]} class=${'edge'+(newEdge===c[0]+c[1]?' emerge':'')} style=${{opacity:off?.06:sel&&!hi?.12:edge===i?1:hi?.95:.6}}>
-            <path d=${d} fill="none" class="edge-line" pathLength="1" style=${{stroke:m.type==='strained'?'var(--ox)':'var(--ink-2)'}} stroke-width=${.8+(sv??.2)*3.2} stroke-linecap="round" stroke-dasharray=${loose?'.004 .022':null} opacity=${loose?.75:.45}/>
-            <path d=${d} data-edge=${i} fill="none" stroke="transparent" stroke-width="18"/></g>`})}</g>
+            <path d=${d} data-a=${c[0]} data-b=${c[1]} fill="none" class="edge-line" pathLength="1" style=${{stroke:m.type==='strained'?'var(--ox)':'var(--ink-2)'}} stroke-width=${.8+(sv??.2)*3.2} stroke-linecap="round" stroke-dasharray=${loose?'.004 .022':null} opacity=${loose?.75:.45}/>
+            <path d=${d} data-edge=${i} data-a=${c[0]} data-b=${c[1]} fill="none" stroke="transparent" stroke-width="18"/></g>`})}</g>
         ${ghost&&P(ghost.from)&&html`<path class="ghost" d=${`M${P(ghost.from).x} ${P(ghost.from).y}L${ghost.x} ${ghost.y}`} fill="none" style=${{stroke:'var(--ink)'}} stroke-width="2" stroke-linecap="round"/>`}
         ${lens==='trajectory'&&visible.map(p=>{const q=P(p.id),dd=TRAJ_D[p.traj];if(!dd||typeof p.close!=='number')return null;const r0=Math.hypot(q.x,q.y)||1,r1=rad(clamp(p.close+dd)),tx=q.x/r0*r1,ty=q.y/r0*r1;
           return html`<g key=${'t'+p.id} class="whisper" style=${{opacity:inFocus(p)?.85:.1}}><path d=${`M${q.x} ${q.y}L${tx} ${ty}`} style=${{stroke:'var(--ink-3)'}} stroke-width="1" stroke-dasharray="1 5" stroke-linecap="round"/><circle cx=${tx} cy=${ty} r=${q.rr} fill="none" style=${{stroke:'var(--ink-3)'}} stroke-width="1" stroke-dasharray="1 5" stroke-linecap="round"/></g>`})}
@@ -124,7 +156,7 @@ function Atlas({ui}){
             <g class="bloom" style=${{animationDelay:fresh?`${i*55}ms`:'0ms'}}>
             <g class=${isN&&sel?'answer':''} style=${{animationDelay:`${160+hash(p.id)*240}ms`}}>
             <g class="breathe" style=${{animationDelay:`${-hash(p.id)*6}s`,animationDuration:`${5.5+hash(p.id+'b')*3}s`}}>
-              <circle r=${r+1} cy="2.5" style=${{fill:'var(--ink)'}} opacity=".14" filter="url(#soft)"/>
+              <circle r=${r+3} cy="3" fill="url(#shade)"/>
               ${w==null?html`<circle r=${r} style=${{fill:'var(--bg)',stroke:cv(col)}} stroke-width="1.4"/>`
                 :html`<circle r=${r} fill=${`url(#nd-${col})`} style=${{opacity:.42+w*.58,transition:'opacity .8s'}}/>`}
               ${q.unknown&&html`<circle r=${r+4} fill="none" style=${{stroke:cv(col)}} stroke-width="1" stroke-dasharray="1 4" stroke-linecap="round"/>`}
@@ -137,13 +169,14 @@ function Atlas({ui}){
             </g></g>`})}</g>
         <g aria-hidden="true" class="you"><circle r="30" fill="url(#glow)"/><circle r="15" fill="url(#pearl)"/><text y="32" text-anchor="middle" class="nm" style=${{fontStyle:'italic',fontFamily:'var(--serif)',fontSize:'15px'}}>you</text></g>
       </g>
-    </svg>
+    </svg></div>
 
     <div class="atlas-q">
       <button class="qbtn" aria-expanded=${menu==='lens'} onClick=${()=>setMenu(menu==='lens'?null:'lens')}>${LENSES.find(l=>l[0]===lens)[1]} <span aria-hidden="true">⌄</span></button>
       <button class=${'qbtn'+(draw?' on':'')} aria-pressed=${draw} onClick=${()=>{setDraw(!draw);setSel(null);if(!draw)ui.setToast('Drag from one person to another to connect them.')}}>${draw?'Done':'Draw'}</button>
       <button class="qbtn" aria-label="More" aria-expanded=${menu==='more'} onClick=${()=>setMenu(menu==='more'?null:'more')}>···</button>
     </div>
+    ${dragWord&&html`<div class="qbtn focus-pill drag-word" role="status">${dragWord.name} · <i>${dragWord.word}</i></div>`}
     ${focus&&html`<button class="qbtn focus-pill" onClick=${()=>setFocus(null)}>${focus==='_'?'No circle':(s.circles.find(c=>c.id===focus)||{}).name} · show all</button>`}
     ${menu==='lens'&&html`<div class="menu-pop" role="menu">${LENSES.map(([k,l,d])=>html`<button key=${k} role="menuitemradio" aria-checked=${lens===k} onClick=${()=>{setLens(k);setMenu(null);setSel(null)}}><b>${l}</b><span>${d}</span></button>`)}
       <p class="small muted" style=${{padding:'8px 6px 2px'}}>${lensNote}</p></div>`}

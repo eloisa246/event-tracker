@@ -345,7 +345,7 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:90;opa
 .breathe{transform-box:fill-box;transform-origin:center;animation:breathe 6s ease-in-out infinite}
 @keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
 .bloom{transform-box:fill-box;transform-origin:center;animation:bloom 1.4s cubic-bezier(.2,.7,.2,1) both}
-@keyframes bloom{0%{opacity:0;transform:scale(.3);filter:blur(10px)}60%{opacity:.85;filter:blur(2px)}100%{opacity:1;transform:scale(1);filter:none}}
+@keyframes bloom{0%{opacity:0;transform:scale(.3)}60%{opacity:.85}100%{opacity:1;transform:scale(1)}}
 .answer{transform-box:fill-box;transform-origin:center;animation:answer .9s ease-out both}
 @keyframes answer{0%{transform:scale(1)}40%{transform:scale(1.14)}100%{transform:scale(1)}}
 .ripple{transform-box:fill-box;transform-origin:center;animation:ripple 1.3s cubic-bezier(.2,.6,.3,1) forwards}
@@ -392,3 +392,14 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:90;opa
 @media (prefers-reduced-motion:reduce){.breathe,.bloom,.answer,.ripple,.edge.emerge .edge-line,.nm,.atlas-hint,.pv,.menu-pop,.change,.toast{animation:none!important}.node .mv,.pool-blob{transition:none!important}}
 html.calm *,html.calm *::before,html.calm *::after{animation:none!important;transition:none!important}
 html.calm .ripple{display:none}
+
+/* performance: painted pools, compositor-friendly motion */
+.pool-img{pointer-events:none}
+.breathe{will-change:transform}
+.drag-word{top:56px;pointer-events:none}
+.drag-word i{font-family:var(--serif);font-size:16px}
+.mapwrap{flex:1;min-height:0;display:flex;transform-origin:0 0;will-change:transform}
+.mapwrap svg.map{flex:1}
+/* breathing is cheap: stepped (few repaints a second) and paused while a finger is on the map */
+.breathe{animation-timing-function:steps(36,end)}
+.gesturing .breathe,.gesturing .answer,.gesturing .ripple{animation:none}
